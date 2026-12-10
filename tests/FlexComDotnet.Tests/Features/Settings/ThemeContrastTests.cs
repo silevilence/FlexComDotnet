@@ -66,12 +66,7 @@ public class ThemeContrastTests
                   <TabControl><TabItem Header="Calls"><TextBlock Text="Details"/></TabItem><TabItem Header="Frames"/></TabControl>
                 </StackPanel>
                 """);
-            // Parse the real API Hook view, removing only code-behind wiring.
-            var viewXaml = XDocument.Load(Path.Combine(uiRoot, "Features", "ProcessMonitor", "Views", "ProcessMonitorView.xaml"));
-            viewXaml.Root!.Attribute(XName.Get("Class", "http://schemas.microsoft.com/winfx/2006/xaml"))!.Remove();
-            foreach (var handler in viewXaml.Descendants().Attributes("Click").ToArray())
-                handler.Remove();
-            var view = (UserControl)XamlReader.Parse(viewXaml.ToString());
+            var view = new FlexComDotnet.Features.ProcessMonitor.Views.ProcessMonitorView();
             var host = new Grid();
             host.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             host.RowDefinitions.Add(new RowDefinition());

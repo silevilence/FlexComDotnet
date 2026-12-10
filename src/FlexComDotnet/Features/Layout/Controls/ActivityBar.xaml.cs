@@ -11,24 +11,6 @@ namespace FlexComDotnet.Features.Layout.Controls;
 public partial class ActivityBar : UserControl
 {
     /// <summary>
-    /// 面板可见性切换事件参数
-    /// </summary>
-    public class PanelVisibilityEventArgs : EventArgs
-    {
-        public string PanelId { get; }
-
-        public PanelVisibilityEventArgs(string panelId)
-        {
-            PanelId = panelId;
-        }
-    }
-
-    /// <summary>
-    /// 面板可见性切换事件
-    /// </summary>
-    public event EventHandler<PanelVisibilityEventArgs>? PanelVisibilityToggled;
-
-    /// <summary>
     /// 设置按钮点击事件
     /// </summary>
     public event EventHandler? SettingsClicked;
@@ -76,23 +58,9 @@ public partial class ActivityBar : UserControl
         };
     }
 
-    /// <summary>
-    /// 设置获取面板列表的委托（保留以备兼容）
-    /// </summary>
-    public void SetPanelsProvider(Func<IEnumerable<(string Id, string Title, bool IsVisible)>> getPanelsFunc)
-    {
-        // 面板管理已迁移至设置窗口，此方法保留兼容性
-    }
-
     private void SettingsButton_Click(object sender, RoutedEventArgs e)
     {
         SettingsClicked?.Invoke(this, EventArgs.Empty);
-    }
-
-    private void MonitorButton_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is Button { Tag: string panelId })
-            PanelVisibilityToggled?.Invoke(this, new PanelVisibilityEventArgs(panelId));
     }
 
     private void ThemeCycleButton_Click(object sender, RoutedEventArgs e)

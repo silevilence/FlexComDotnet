@@ -9,6 +9,7 @@ using AvalonDock.Serializer.Xml;
 using FlexComDotnet.Core.Features.Layout.Models;
 using FlexComDotnet.Core.Features.Layout.Services;
 using AvalonDock.Themes;
+using AvalonDock.Themes.VS2013.Themes;
 using FlexComDotnet.Services;
 using System.Windows.Input;
 
@@ -59,8 +60,37 @@ public sealed class DockWorkspace : UserControl
     // The legacy catalog remains the settings page's visibility inventory, not a second layout owner.
     public void SetPanelManager(IPanelManager catalog) => _catalog = catalog;
 
-    public void ApplyTheme(ThemeType theme) => Manager.Theme = theme == ThemeType.Dark
-        ? new Vs2013DarkTheme() : new Vs2013LightTheme();
+    public void ApplyTheme(ThemeType theme)
+    {
+        DictionaryTheme dockTheme = theme == ThemeType.Dark ? new Vs2013DarkTheme() : new Vs2013LightTheme();
+        void SetBrush(string name, params object[] keys)
+        {
+            var brush = FindResource(name);
+            foreach (var key in keys) dockTheme.ThemeResourceDictionary[key] = brush;
+        }
+
+        SetBrush("PanelHeaderBrush", ResourceKeys.ToolWindowCaptionInactiveBackground, ResourceKeys.TabBackground,
+            ResourceKeys.ToolWindowTabUnselectedBackground, ResourceKeys.AutoHideTabDefaultBackground,
+            ResourceKeys.DocumentWellTabUnselectedBackground);
+        SetBrush("SelectedBrush", ResourceKeys.ToolWindowCaptionActiveBackground, ResourceKeys.ToolWindowTabSelectedActiveBackground,
+            ResourceKeys.DocumentWellTabSelectedActiveBackground);
+        SetBrush("SurfaceBrush", ResourceKeys.ToolWindowTabSelectedInactiveBackground, ResourceKeys.DocumentWellTabSelectedInactiveBackground,
+            ResourceKeys.FloatingToolWindowBackground, ResourceKeys.FloatingDocumentWindowBackground);
+        SetBrush("HoverBrush", ResourceKeys.ToolWindowTabUnselectedHoveredBackground, ResourceKeys.AutoHideTabHoveredBackground,
+            ResourceKeys.DocumentWellTabUnselectedHoveredBackground);
+        SetBrush("TextPrimaryBrush", ResourceKeys.ToolWindowCaptionInactiveText, ResourceKeys.ToolWindowCaptionActiveText,
+            ResourceKeys.ToolWindowCaptionButtonActiveGlyph, ResourceKeys.ToolWindowCaptionButtonInactiveGlyph,
+            ResourceKeys.DocumentWellTabButtonSelectedActiveGlyph, ResourceKeys.DocumentWellTabButtonSelectedInactiveGlyph,
+            ResourceKeys.DocumentWellTabSelectedActiveText, ResourceKeys.DocumentWellTabSelectedInactiveText,
+            ResourceKeys.DocumentWellTabUnselectedHoveredText, ResourceKeys.AutoHideTabHoveredText, ResourceKeys.ToolWindowTabUnselectedHoveredText);
+        SetBrush("TextSecondaryBrush", ResourceKeys.ToolWindowTabUnselectedText, ResourceKeys.AutoHideTabDefaultText,
+            ResourceKeys.DocumentWellTabUnselectedText);
+        SetBrush("AccentBrush", ResourceKeys.ToolWindowTabSelectedActiveText, ResourceKeys.ToolWindowTabSelectedInactiveText);
+        SetBrush("BorderBrush", ResourceKeys.PanelBorderBrush, ResourceKeys.AutoHideTabDefaultBorder,
+            ResourceKeys.ToolWindowCaptionInactiveGrip, ResourceKeys.ToolWindowCaptionActiveGrip);
+        SetBrush("BackgroundBrush", ResourceKeys.Background);
+        Manager.Theme = dockTheme;
+    }
 
     public void InitializeLayout(LayoutState? legacy = null)
     {

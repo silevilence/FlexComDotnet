@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using FlexComDotnet.Core.Features.ProcessMonitor.ViewModels;
@@ -15,9 +16,39 @@ public partial class ProcessMonitorView : UserControl
     public ProcessMonitorView()
     {
         InitializeComponent();
+        ProcessPicker.DropDownOpened += (_, _) =>
+        {
+            if (ViewModel is { } vm) vm.ProcessFilter = string.Empty;
+            Dispatcher.InvokeAsync(() =>
+            {
+                if (ProcessPicker.IsDropDownOpen && ProcessPicker.Template.FindName("ProcessSearch", ProcessPicker) is TextBox search)
+                    search.Focus();
+            }, DispatcherPriority.Input);
+        };
         _refresh.Tick += (_, _) => ViewModel?.Refresh();
         Loaded += (_, _) => { ViewModel?.Refresh(); _refresh.Start(); };
         Unloaded += (_, _) => _refresh.Stop();
+    }
+
+    private void ProcessSearch_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape)
+        {
+            ProcessPicker.IsDropDownOpen = false;
+            ProcessPicker.Focus();
+            e.Handled = true;
+            return;
+        }
+        if (ProcessPicker.Items.Count == 0) return;
+        if (e.Key == Key.Down && ProcessPicker.ItemContainerGenerator.ContainerFromIndex(0) is ComboBoxItem first)
+            e.Handled = first.Focus();
+        else if (e.Key == Key.Enter)
+        {
+            ProcessPicker.SelectedIndex = 0;
+            ProcessPicker.IsDropDownOpen = false;
+            ProcessPicker.Focus();
+            e.Handled = true;
+        }
     }
 
     private void Browse_Click(object sender, RoutedEventArgs e)

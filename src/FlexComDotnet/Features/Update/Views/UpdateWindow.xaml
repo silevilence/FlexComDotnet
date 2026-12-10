@@ -4,15 +4,16 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:pu="clr-namespace:Panuon.WPF.UI;assembly=Panuon.WPF.UI"
+        xmlns:views="clr-namespace:FlexComDotnet.Features.Update.Views"
         xmlns:converters="clr-namespace:FlexComDotnet.Converters"
         mc:Ignorable="d"
         Title="软件更新" 
-        Height="520" 
-        Width="480"
-        MinHeight="450"
-        MinWidth="400"
+        Height="560"
+        Width="600"
+        MinHeight="480"
+        MinWidth="460"
         WindowStartupLocation="CenterOwner"
-        ResizeMode="NoResize"
+        ResizeMode="CanResize"
         Background="{DynamicResource BackgroundBrush}"
         Foreground="{DynamicResource TextPrimaryBrush}">
     
@@ -42,6 +43,7 @@
             <Setter Property="pu:ButtonHelper.CornerRadius" Value="4"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="MinWidth" Value="100"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
         
         <Style x:Key="PrimaryButtonStyle" TargetType="Button" BasedOn="{StaticResource ActionButtonStyle}">
@@ -66,46 +68,34 @@
             <Setter Property="FontSize" Value="12"/>
         </Style>
 
+        <views:ReleaseNotesConverter x:Key="ReleaseNotesConverter"/>
+
         <!-- 转换器 -->
         <converters:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter"/>
         <converters:InverseBoolToVisibilityConverter x:Key="InverseBoolToVisibilityConverter"/>
         <converters:StringToVisibilityConverter x:Key="StringToVisibilityConverter"/>
     </Window.Resources>
     
-    <Grid Margin="20">
+    <Grid Margin="16">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
         
-        <!-- 标题区域 -->
-        <StackPanel Grid.Row="0" Margin="0,0,0,16">
-            <TextBlock Text="软件更新" 
-                       FontSize="20" 
-                       FontWeight="Bold"
-                       Foreground="{DynamicResource TextPrimaryBrush}"/>
-            <TextBlock Text="检查并下载最新版本" 
-                       FontSize="12" 
-                       Foreground="{DynamicResource TextSecondaryBrush}"
-                       Margin="0,4,0,0"/>
-        </StackPanel>
-        
         <!-- 版本信息区域 -->
-        <Border Grid.Row="1" 
+        <Border Grid.Row="0"
                 Background="{DynamicResource SurfaceBrush}" 
                 CornerRadius="8" 
-                Padding="16"
-                Margin="0,0,0,16">
+                Padding="14,10"
+                Margin="0,0,0,12">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
@@ -156,7 +146,7 @@
         </Border>
         
         <!-- 更新说明区域 -->
-        <Border Grid.Row="2" 
+        <Border Grid.Row="1"
                 Background="{DynamicResource SurfaceBrush}" 
                 CornerRadius="8" 
                 Padding="16"
@@ -166,7 +156,6 @@
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
-                    <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
                 
                 <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,8">
@@ -178,20 +167,17 @@
                             VerticalAlignment="Center"/>
                 </StackPanel>
                 
-                <ScrollViewer Grid.Row="1" 
-                              VerticalScrollBarVisibility="Auto"
-                              MaxHeight="150">
-                    <TextBlock Text="{Binding ReleaseNotes}" 
-                               TextWrapping="Wrap"
-                               Foreground="{DynamicResource TextSecondaryBrush}"
-                               FontSize="12"
-                               LineHeight="20"/>
-                </ScrollViewer>
+                <FlowDocumentScrollViewer x:Name="ReleaseNotesViewer" Grid.Row="1"
+                                        AutomationProperties.Name="更新说明"
+                                        Hyperlink.RequestNavigate="ReleaseLink_RequestNavigate"
+                                        VerticalScrollBarVisibility="Auto"
+                                        IsToolBarVisible="False"
+                                        Document="{Binding ReleaseNotes, Converter={StaticResource ReleaseNotesConverter}}"/>
             </Grid>
         </Border>
 
         <!-- 无更新时显示的提示区域 -->
-        <Border Grid.Row="2" 
+        <Border Grid.Row="1"
                 Background="{DynamicResource SurfaceBrush}" 
                 CornerRadius="8" 
                 Padding="16"
@@ -213,53 +199,8 @@
             </StackPanel>
         </Border>
         
-        <!-- 下载进度区域 -->
-        <Border Grid.Row="3" 
-                Background="{DynamicResource SurfaceBrush}" 
-                CornerRadius="8" 
-                Padding="16"
-                Margin="0,0,0,16"
-                Visibility="{Binding IsDownloading, Converter={StaticResource BoolToVisibilityConverter}}">
-            <Grid>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                </Grid.RowDefinitions>
-                
-                <TextBlock Grid.Row="0" Text="正在下载更新..." 
-                           Style="{StaticResource SectionTitleStyle}" 
-                           Margin="0,0,0,12"/>
-                
-                <ProgressBar Grid.Row="1" 
-                             Value="{Binding DownloadProgress}" 
-                             Maximum="100"
-                             Height="8"
-                             pu:ProgressBarHelper.CornerRadius="4"
-                             Background="{DynamicResource CardBrush}"
-                             Foreground="{DynamicResource PrimaryBrush}"
-                             Margin="0,0,0,8"/>
-                
-                <Grid Grid.Row="2">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-                    
-                    <TextBlock Grid.Column="0" 
-                               Text="{Binding DownloadProgressText}"
-                               Foreground="{DynamicResource TextSecondaryBrush}"
-                               FontSize="12"/>
-                    <TextBlock Grid.Column="1" 
-                               Text="{Binding DownloadSpeedText}"
-                               Foreground="{DynamicResource AccentBrush}"
-                               FontSize="12"/>
-                </Grid>
-            </Grid>
-        </Border>
-        
         <!-- 错误提示 -->
-        <Border Grid.Row="3" 
+        <Border Grid.Row="2"
                 Background="#2D1B1B" 
                 CornerRadius="8" 
                 Padding="12"
@@ -281,10 +222,10 @@
         </Border>
         
         <!-- 按钮区域 -->
-        <Grid Grid.Row="4">
+        <Grid Grid.Row="3">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto" MinHeight="48"/>
             </Grid.RowDefinitions>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
@@ -306,7 +247,8 @@
                     Content="检查更新"
                     Style="{StaticResource SecondaryButtonStyle}"
                     Command="{Binding CheckForUpdateCommand}"
-                    HorizontalAlignment="Left">
+                    HorizontalAlignment="Left" VerticalAlignment="Center"
+                    Visibility="{Binding IsDownloading, Converter={StaticResource InverseBoolToVisibilityConverter}}">
                 <Button.ContentTemplate>
                     <DataTemplate>
                         <StackPanel Orientation="Horizontal">
@@ -323,6 +265,21 @@
                 </Button.ContentTemplate>
             </Button>
             
+            <StackPanel Grid.Row="1" Grid.Column="0" VerticalAlignment="Center" Margin="0,0,14,0"
+                        Visibility="{Binding IsDownloading, Converter={StaticResource BoolToVisibilityConverter}}">
+                <DockPanel>
+                    <TextBlock Text="{Binding DownloadSpeedText}" DockPanel.Dock="Right"
+                               Style="{StaticResource LabelStyle}"/>
+                    <TextBlock Text="下载中" Style="{StaticResource LabelStyle}"/>
+                </DockPanel>
+                <ProgressBar x:Name="DownloadProgressBar" Value="{Binding DownloadProgress, Mode=OneWay}"
+                             AutomationProperties.Name="下载进度"
+                             Maximum="100" Height="5" Margin="0,3"
+                             pu:ProgressBarHelper.CornerRadius="2"
+                             Background="{DynamicResource BorderBrush}" Foreground="{DynamicResource PrimaryBrush}"/>
+                <TextBlock Text="{Binding DownloadProgressText}" Style="{StaticResource LabelStyle}"/>
+            </StackPanel>
+
             <!-- 下载/安装按钮 -->
             <Button Grid.Row="1" Grid.Column="1" 
                     Style="{StaticResource PrimaryButtonStyle}"

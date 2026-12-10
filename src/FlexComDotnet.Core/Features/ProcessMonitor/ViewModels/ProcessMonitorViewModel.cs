@@ -50,8 +50,18 @@ public partial class ProcessMonitorViewModel : ObservableObject
     [ObservableProperty] private string _operationStatus = "选择进程后附加，或指定程序路径启动。";
     [ObservableProperty] private string _sessionStatus = "未开始";
     [ObservableProperty] private string _statistics = string.Empty;
-    [ObservableProperty] private string _processFilter = string.Empty;
-    [ObservableProperty] private IReadOnlyList<ProcessMonitorTarget> _processes = [];
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(FilteredProcesses))] private string _processFilter = string.Empty;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(FilteredProcesses))] private IReadOnlyList<ProcessMonitorTarget> _processes = [];
+    public IReadOnlyList<ProcessMonitorTarget> FilteredProcesses
+    {
+        get
+        {
+            var query = ProcessFilter.Trim();
+            return query.Length == 0 ? Processes : Processes.Where(p =>
+                p.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                p.ProcessId.ToString().Contains(query, StringComparison.Ordinal)).ToArray();
+        }
+    }
     [ObservableProperty] private IReadOnlyList<string> _parserNames = [];
     [ObservableProperty, NotifyPropertyChangedFor(nameof(RecordDetails))] private ProcessMonitorRow? _selectedRecord;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(FrameDetails))] private ProcessMonitorFrameRow? _selectedFrame;
@@ -90,10 +100,7 @@ public partial class ProcessMonitorViewModel : ObservableObject
     {
         try
         {
-            var targets = await Task.Run(_targets.Enumerate);
-            Processes = targets.Where(t => string.IsNullOrWhiteSpace(ProcessFilter)
-                || t.Name.Contains(ProcessFilter, StringComparison.OrdinalIgnoreCase)
-                || t.ProcessId.ToString().Contains(ProcessFilter, StringComparison.Ordinal)).ToArray();
+            Processes = await Task.Run(_targets.Enumerate);
             OperationStatus = $"找到 {Processes.Count} 个可访问进程。权限不足或已退出的进程不在列表中；不会自动提权。";
         }
         catch (Exception error) { OperationStatus = error.Message; }

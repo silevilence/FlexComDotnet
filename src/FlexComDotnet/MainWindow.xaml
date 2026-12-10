@@ -28,7 +28,7 @@
             <ControlTemplate TargetType="MenuItem">
               <Grid>
                 <Border x:Name="HeaderBorder" Background="Transparent" Padding="12,6">
-                  <ContentPresenter ContentSource="Header" RecognizesAccessKey="True"/>
+                  <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" VerticalAlignment="Center"/>
                 </Border>
                 <Popup x:Name="PART_Popup" Placement="Bottom" Focusable="False"
                        IsOpen="{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}}"
@@ -74,7 +74,7 @@
             <MenuItem Header="窗口(_W)" Style="{StaticResource WorkspaceMenuHeader}" x:Name="WindowMenu" SubmenuOpened="WindowMenu_Opened">
               <MenuItem Header="请选择页面" IsEnabled="False"/>
             </MenuItem>
-            <MenuItem Header="恢复默认布局" Click="ResetLayout_Click" ToolTip="恢复面板位置，保留当前业务数据"/>
+            <MenuItem Header="恢复默认布局" Style="{StaticResource WorkspaceMenuHeader}" Click="ResetLayout_Click" ToolTip="恢复面板位置，保留当前业务数据"/>
           </Menu>
           <layoutControls:DockWorkspace x:Name="Workspace"/>
         </DockPanel>

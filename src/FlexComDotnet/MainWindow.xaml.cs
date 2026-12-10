@@ -248,7 +248,7 @@ public partial class MainWindow : Window
         var items = new List<System.Windows.Controls.MenuItem>();
         foreach (var panel in _panelManager.Panels)
         {
-            var item = new System.Windows.Controls.MenuItem { Header = panel.Title };
+            var item = new System.Windows.Controls.MenuItem { Header = panel.Title, IsChecked = panel.IsVisible };
             item.Click += (_, _) => Workspace.ShowPanel(panel.Id);
             items.Add(item);
         }
@@ -382,17 +382,6 @@ public partial class MainWindow : Window
             isMovable: true,
             order: savedLogPanel?.Order ?? 2
         );
-
-        // 设置面板列表提供器（保留兼容性）
-        ActivityBar.SetPanelsProvider(() => _panelManager.Panels
-
-            .Select(p => (p.Id, p.Title, p.IsVisible)));
-
-        // 订阅面板可见性切换事件
-        ActivityBar.PanelVisibilityToggled += (sender, args) =>
-        {
-            Workspace.ShowPanel(args.PanelId);
-        };
 
         // 订阅校验计算器按钮点击事件
         ActivityBar.ChecksumCalculatorClicked += (sender, args) =>

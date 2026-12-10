@@ -3,6 +3,46 @@
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   Background="{DynamicResource BackgroundBrush}" Foreground="{DynamicResource TextPrimaryBrush}">
   <UserControl.Resources>
+    <ControlTemplate x:Key="ProcessPickerTemplate" TargetType="ComboBox">
+      <Grid>
+        <ToggleButton Focusable="False" ClickMode="Press"
+                      IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+          <ToggleButton.Template>
+            <ControlTemplate TargetType="ToggleButton">
+              <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="4">
+                <Path Data="M0,0 L8,0 L4,4 Z" Fill="{DynamicResource TextSecondaryBrush}"
+                      HorizontalAlignment="Right" VerticalAlignment="Center" Margin="8"/>
+              </Border>
+            </ControlTemplate>
+          </ToggleButton.Template>
+        </ToggleButton>
+        <ContentPresenter Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                          VerticalAlignment="Center" Margin="8,5,24,5" IsHitTestVisible="False"/>
+        <TextBlock x:Name="Prompt" Text="选择进程" Visibility="Collapsed" IsHitTestVisible="False"
+                   VerticalAlignment="Center" Margin="8,5,24,5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+        <Popup x:Name="PART_Popup" Placement="Bottom" IsOpen="{TemplateBinding IsDropDownOpen}" AllowsTransparency="True">
+          <Border MinWidth="{TemplateBinding ActualWidth}" MaxHeight="{TemplateBinding MaxDropDownHeight}"
+                  Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Padding="4">
+            <DockPanel>
+              <Grid DockPanel.Dock="Top" Margin="0,0,0,4">
+                <TextBox x:Name="ProcessSearch" AutomationProperties.Name="按进程名或 PID 筛选" PreviewKeyDown="ProcessSearch_PreviewKeyDown"
+                         Text="{Binding ProcessFilter, UpdateSourceTrigger=PropertyChanged}"/>
+                <TextBlock x:Name="SearchHint" Text="输入进程名或 PID" Margin="9,0" VerticalAlignment="Center"
+                           Foreground="{DynamicResource TextSecondaryBrush}" Visibility="Collapsed" IsHitTestVisible="False"/>
+              </Grid>
+              <TextBlock x:Name="EmptyResult" Text="没有匹配的进程" DockPanel.Dock="Top" Margin="8,4"
+                         Foreground="{DynamicResource TextSecondaryBrush}" Visibility="Collapsed"/>
+              <ScrollViewer VerticalScrollBarVisibility="Auto" CanContentScroll="True"><ItemsPresenter/></ScrollViewer>
+            </DockPanel>
+          </Border>
+        </Popup>
+      </Grid>
+      <ControlTemplate.Triggers>
+        <Trigger Property="SelectedIndex" Value="-1"><Setter TargetName="Prompt" Property="Visibility" Value="Visible"/></Trigger>
+        <Trigger SourceName="ProcessSearch" Property="Text" Value=""><Setter TargetName="SearchHint" Property="Visibility" Value="Visible"/></Trigger>
+        <Trigger Property="HasItems" Value="False"><Setter TargetName="EmptyResult" Property="Visibility" Value="Visible"/></Trigger>
+      </ControlTemplate.Triggers>
+    </ControlTemplate>
     <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
       <Setter Property="Margin" Value="0,0,6,4"/><Setter Property="Padding" Value="10,4"/>
     </Style>
@@ -47,10 +87,10 @@
           <TextBox Text="{Binding Arguments, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="启动参数"/>
         </DockPanel>
         <WrapPanel>
-          <TextBlock Text="进程名称 / PID" VerticalAlignment="Center" Margin="0,0,8,0"/>
-          <TextBox Text="{Binding ProcessFilter, UpdateSourceTrigger=PropertyChanged}" Width="130" Margin="0,0,6,4" AutomationProperties.Name="进程筛选"/>
           <Button Content="刷新进程" Command="{Binding RefreshTargetsCommand}"/>
-          <ComboBox ItemsSource="{Binding Processes}" SelectedItem="{Binding SelectedTarget}" MinWidth="220" MaxWidth="400" Margin="0,0,6,4" AutomationProperties.Name="监控目标进程">
+          <ComboBox x:Name="ProcessPicker" Template="{StaticResource ProcessPickerTemplate}" IsTextSearchEnabled="False"
+                    ItemsSource="{Binding FilteredProcesses}" SelectedItem="{Binding SelectedTarget}"
+                    MinWidth="220" MaxWidth="400" MaxDropDownHeight="320" Margin="0,0,6,4" AutomationProperties.Name="监控目标进程">
             <ComboBox.ItemTemplate><DataTemplate><TextBlock><Run Text="{Binding Name}"/><Run Text=" · PID "/><Run Text="{Binding ProcessId}"/><Run Text=" · "/><Run Text="{Binding Architecture}"/></TextBlock></DataTemplate></ComboBox.ItemTemplate>
           </ComboBox>
           <Button Content="附加" Command="{Binding AttachCommand}"/>

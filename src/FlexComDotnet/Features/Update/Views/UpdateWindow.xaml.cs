@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using System.Windows;
+using System.Windows.Navigation;
 using FlexComDotnet.Core.Features.Update.ViewModels;
 
 namespace FlexComDotnet.Features.Update.Views;
@@ -39,5 +41,19 @@ public partial class UpdateWindow : Window
     private void CloseButton_Click(object sender, RoutedEventArgs e)
     {
         Close();
+    }
+
+    private void ReleaseLink_RequestNavigate(object sender, RequestNavigateEventArgs e)
+    {
+        e.Handled = true;
+        if (!e.Uri.IsAbsoluteUri || e.Uri.Scheme is not ("https" or "http")) return;
+        try
+        {
+            Process.Start(new ProcessStartInfo(e.Uri.AbsoluteUri) { UseShellExecute = true });
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            MessageBox.Show(this, "无法打开浏览器，请检查默认浏览器设置。", "软件更新");
+        }
     }
 }

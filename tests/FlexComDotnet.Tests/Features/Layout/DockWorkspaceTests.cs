@@ -12,6 +12,43 @@ namespace FlexComDotnet.Tests.Features.Layout;
 public class DockWorkspaceTests
 {
     [Fact]
+    public void ActivityBar_ShouldOmitDuplicateMonitorShortcuts() => RunSta(() =>
+    {
+        var bar = new ActivityBar();
+        var buttons = LogicalButtons(bar).ToArray();
+        buttons.Should().NotContain(b => b.Tag as string == "serial-monitor" ||
+            b.Tag as string == "process-monitor" || b.Tag as string == "usb-capture");
+        buttons.Should().Contain(b => b.Name == "UpdateButton");
+    });
+
+    private static IEnumerable<Button> LogicalButtons(System.Windows.DependencyObject parent)
+    {
+        foreach (var node in System.Windows.LogicalTreeHelper.GetChildren(parent).OfType<System.Windows.DependencyObject>())
+        {
+            if (node is Button button) yield return button;
+            else foreach (var child in LogicalButtons(node)) yield return child;
+        }
+    }
+
+    [Theory]
+    [InlineData(ThemeType.Dark)]
+    [InlineData(ThemeType.Light)]
+    public void DockCaptions_ShouldUseApplicationPalette(ThemeType theme) => RunSta(() =>
+    {
+        var workspace = new DockWorkspace();
+        workspace.Resources.MergedDictionaries.Add(new System.Windows.ResourceDictionary
+        {
+            Source = new Uri($"/FlexComDotnet;component/Themes/{theme}Theme.xaml", UriKind.Relative)
+        });
+        workspace.ApplyTheme(theme);
+        var manager = workspace.Manager;
+        manager.FindResource(AvalonDock.Themes.VS2013.Themes.ResourceKeys.ToolWindowCaptionInactiveBackground)
+            .Should().BeSameAs(workspace.FindResource("PanelHeaderBrush"));
+        manager.FindResource(AvalonDock.Themes.VS2013.Themes.ResourceKeys.ToolWindowTabUnselectedBackground)
+            .Should().BeSameAs(workspace.FindResource("PanelHeaderBrush"));
+    });
+
+    [Fact]
     public void NestedSplits_ShouldAllowBothOrientationsAndRoundTrip() => RunSta(() =>
     {
         var workspace = new DockWorkspace { CenterContentElement = new TextBox() };
