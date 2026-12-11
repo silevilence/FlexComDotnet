@@ -4,15 +4,15 @@
 
 ![.NET](https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet)
 ![WPF](https://img.shields.io/badge/WPF-Windows-0078D4?logo=windows)
-![Tests](https://img.shields.io/badge/Tests-1175_passing-brightgreen)
+![Tests](https://img.shields.io/badge/Tests-1196_passing-brightgreen)
 ![License](https://img.shields.io/badge/License-MIT-green)
 ![Rust](https://img.shields.io/badge/Driver-Rust_%2F_WDK-orange?logo=rust)
 
 ## 📋 项目状态
 
-**V1.8.1 — 工作区菜单、更新说明和进程筛选**
+**V1.9.0 — 外部 Agent 协作编写与模拟测试 Lua 脚本**
 
-当前版本 V1.8.1。在「视图」菜单中可查看哪些面板已打开，在进程下拉框中可按名称或 PID 筛选。更新弹窗支持 Markdown 排版，下载时仍可阅读完整的版本说明。完整变更见 [更新日志](CHANGELOG.md)。
+开启本机 MCP 服务后，外部 Agent 可以直接管理应用中的 Lua 脚本。写完后可调用 `test_script` 传入模拟数据，对比预期输出与模拟串口发送记录，修改后重测，无需连接设备。完整变更见 [更新日志](CHANGELOG.md)。
 
 新工作区已通过自动化测试与本机界面操作验证，持续实机采集和多显示器混合 DPI 等组合仍待补充验收。
 
