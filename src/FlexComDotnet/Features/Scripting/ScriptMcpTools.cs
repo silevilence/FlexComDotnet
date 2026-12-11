@@ -5,7 +5,8 @@ using ModelContextProtocol.Server;
 
 namespace FlexComDotnet.Features.Scripting;
 
-public sealed class ScriptMcpTools(IScriptManager manager, ScriptMcpWorkspace workspace)
+public sealed class ScriptMcpTools(IScriptManager manager, ScriptMcpWorkspace workspace,
+    Core.Features.Protocol.Services.IProtocolParserService? protocols = null)
 {
     [McpServerTool(Name = "list_scripts", ReadOnly = true), Description("List saved Lua scripts. Address scripts by ID, including scripts sharing a name.")]
     public object ListScripts() => manager.GetAllScripts().Select(s => new { s.Id, s.Name, s.Description }).ToArray();
@@ -41,6 +42,17 @@ public sealed class ScriptMcpTools(IScriptManager manager, ScriptMcpWorkspace wo
         var api = Completion.FComCompletionData.GetFComApiCompletions().Select(item => item.ApiReference);
         return string.Join(Environment.NewLine, api) + Environment.NewLine + manager.GetDefaultTemplate();
     }
+
+    [McpServerTool(Name = "test_script", ReadOnly = true), Description(
+        "Simulate a saved Lua revision without hardware. mode: script (top-level, inputHex is a Lua global), " +
+        "rx/reply (onReceive), tx (onSend). inputHex feeds one frame. expectedOutputHex compares the returned Hook frame " +
+        "(empty for no reply). expectedSentHex compares simulated wire frames in order, including tx output or a reply; [] expects silence. " +
+        "Omit expectations to observe. Returns status, revision, expected and actual frames, logs and errors. " +
+        "Each call has a fresh Lua state. delay advances a virtual clock starting at 0 ms. File, OS, and CLR APIs " +
+        "and live Hook bindings are unavailable. After editing, test again with the new version.")]
+    public Task<ScriptTestResult> TestScript(string id, string version, string mode, string? inputHex = null,
+        string? expectedOutputHex = null, string[]? expectedSentHex = null, CancellationToken cancellationToken = default)
+        => new ScriptSimulationClient(manager, protocols).TestAsync(id, version, mode, inputHex, expectedOutputHex, expectedSentHex, cancellationToken);
 
     private ScriptChangeResult Apply(ScriptMutation request) => workspace.Apply(request);
 }

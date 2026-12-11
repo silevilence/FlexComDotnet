@@ -37,6 +37,11 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        if (e.Args is [Features.Scripting.ScriptSimulationClient.WorkerArgument])
+        {
+            Shutdown(Core.Features.Scripting.Services.ScriptSimulation.RunWorker(Console.OpenStandardInput(), Console.OpenStandardOutput()));
+            return;
+        }
         base.OnStartup(e);
 
         // 注册全局异常处理器

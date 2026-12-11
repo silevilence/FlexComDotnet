@@ -9,7 +9,8 @@ using Microsoft.Extensions.Logging;
 
 namespace FlexComDotnet.Features.Scripting;
 
-public sealed class ScriptMcpServer(IScriptManager manager, ScriptMcpWorkspace workspace) : IAsyncDisposable
+public sealed class ScriptMcpServer(IScriptManager manager, ScriptMcpWorkspace workspace,
+    Core.Features.Protocol.Services.IProtocolParserService? protocols = null) : IAsyncDisposable
 {
     private WebApplication? _app;
     public Uri? Endpoint { get; private set; }
@@ -23,7 +24,7 @@ public sealed class ScriptMcpServer(IScriptManager manager, ScriptMcpWorkspace w
         builder.Logging.ClearProviders();
         builder.WebHost.ConfigureKestrel(options => options.Listen(IPAddress.Loopback, port));
         builder.Services.AddMcpServer().WithHttpTransport(options => options.Stateless = true)
-            .WithTools(new ScriptMcpTools(manager, workspace));
+            .WithTools(new ScriptMcpTools(manager, workspace, protocols));
         var app = builder.Build();
         var expected = Encoding.UTF8.GetBytes("Bearer " + credential);
         app.Use(async (context, next) =>

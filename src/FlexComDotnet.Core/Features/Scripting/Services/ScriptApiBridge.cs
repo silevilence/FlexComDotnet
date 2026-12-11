@@ -14,7 +14,7 @@ public class ScriptApiBridge : IScriptApiBridge
 {
     private readonly ISerialPortService _serialPortService;
     private readonly IChecksumService _checksumService;
-    private readonly IProtocolParserService? _protocolParserService;
+    private readonly ScriptProtocolApi _protocols;
     private string _scriptName = string.Empty;
     private CancellationToken _cancellationToken;
 
@@ -25,7 +25,7 @@ public class ScriptApiBridge : IScriptApiBridge
     {
         _serialPortService = serialPortService;
         _checksumService = checksumService;
-        _protocolParserService = protocolParserService;
+        _protocols = new ScriptProtocolApi(protocolParserService);
     }
 
     #region 数据发送
@@ -218,100 +218,16 @@ public class ScriptApiBridge : IScriptApiBridge
 
     #region 协议 API
 
-    /// <inheritdoc />
-    public string[] GetProtocols()
-    {
-        if (_protocolParserService == null)
-            return [];
+    public string[] GetProtocols() => _protocols.GetProtocols();
 
-        return _protocolParserService.GetAllDefinitions()
-            .Select(d => d.Name)
-            .ToArray();
-    }
+    public Dictionary<string, object>[] GetProtocolFields(string protocolName) => _protocols.GetProtocolFields(protocolName);
 
-    /// <inheritdoc />
-    public Dictionary<string, object>[] GetProtocolFields(string protocolName)
-    {
-        if (_protocolParserService == null || string.IsNullOrEmpty(protocolName))
-            return [];
-
-        var parser = _protocolParserService.GetParser(protocolName);
-        if (parser == null)
-            return [];
-
-        var result = new List<Dictionary<string, object>>();
-
-        foreach (var input in parser.GetBuildFieldInputs())
-        {
-            result.Add(new Dictionary<string, object>
-            {
-                ["name"] = input.FieldName,
-                ["description"] = input.Description,
-                ["dataType"] = input.DataType.ToString()
-            });
-        }
-
-        return result.ToArray();
-    }
-
-    /// <inheritdoc />
-    public Dictionary<string, object> Parse(string protocolName, string hexFrame)
-    {
-        var errorResult = new Dictionary<string, object>();
-
-        if (_protocolParserService == null)
-        {
-            errorResult["error"] = "协议服务不可用";
-            return errorResult;
-        }
-
-        if (string.IsNullOrEmpty(protocolName) || string.IsNullOrEmpty(hexFrame))
-        {
-            errorResult["error"] = "协议名称或帧数据不能为空";
-            return errorResult;
-        }
-
-        try
-        {
-            var bytes = HexHelper.HexStringToBytes(hexFrame);
-            if (bytes.Length == 0)
-            {
-                errorResult["error"] = "无效的十六进制数据";
-                return errorResult;
-            }
-
-            var parsed = _protocolParserService.Parse(protocolName, bytes);
-            if (!parsed.IsValid)
-            {
-                errorResult["error"] = parsed.ErrorMessage ?? "解析失败";
-                return errorResult;
-            }
-
-            var result = new Dictionary<string, object>
-            {
-                ["isValid"] = true,
-                ["checksumValid"] = parsed.ChecksumValid,
-                ["protocolName"] = parsed.ProtocolName
-            };
-
-            foreach (var field in parsed.Fields)
-            {
-                result[field.Name] = field.Value ?? field.DisplayValue;
-            }
-
-            return result;
-        }
-        catch (Exception ex)
-        {
-            errorResult["error"] = ex.Message;
-            return errorResult;
-        }
-    }
+    public Dictionary<string, object> Parse(string protocolName, string hexFrame) => _protocols.Parse(protocolName, hexFrame);
 
     /// <inheritdoc />
     public string Build(string protocolName, NLua.LuaTable fieldValuesTable)
     {
-        if (_protocolParserService == null || string.IsNullOrEmpty(protocolName))
+        if (string.IsNullOrEmpty(protocolName))
             return string.Empty;
 
         try
@@ -327,12 +243,7 @@ public class ScriptApiBridge : IScriptApiBridge
                 }
             }
 
-            var parser = _protocolParserService.GetParser(protocolName);
-            if (parser == null)
-                return string.Empty;
-
-            var frame = parser.BuildFrame(fieldValues);
-            return HexHelper.BytesToHexString(frame);
+            return _protocols.Build(protocolName, fieldValues);
         }
         catch
         {
