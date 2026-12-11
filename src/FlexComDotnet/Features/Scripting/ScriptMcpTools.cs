@@ -35,5 +35,12 @@ public sealed class ScriptMcpTools(IScriptManager manager, ScriptMcpWorkspace wo
     [McpServerTool(Name = "delete_script", Destructive = true), Description("Delete by ID and saved version. Poll get_operation when the application requests confirmation.")]
     public ScriptChangeResult Delete(Guid operationId, string id, string version) => Apply(new(operationId, "delete", id, version));
 
+    [McpServerTool(Name = "get_script_reference", ReadOnly = true), Description("Return the FCom API signatures and the application's Lua template with receive, send and reply hook examples.")]
+    public string GetReference()
+    {
+        var api = Completion.FComCompletionData.GetFComApiCompletions().Select(item => item.ApiReference);
+        return string.Join(Environment.NewLine, api) + Environment.NewLine + manager.GetDefaultTemplate();
+    }
+
     private ScriptChangeResult Apply(ScriptMutation request) => workspace.Apply(request);
 }

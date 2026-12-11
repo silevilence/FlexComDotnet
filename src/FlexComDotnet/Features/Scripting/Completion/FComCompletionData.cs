@@ -33,6 +33,7 @@ public class FComCompletionData : ICompletionData
     public ImageSource? Image => null;
 
     public string Text { get; }
+    public string ApiReference => $"FCom.{Text}({_parameters}) → {_returnType} · {_description}";
 
     /// <summary>
     /// 显示内容 - 带动态匹配高亮的 TextBlock

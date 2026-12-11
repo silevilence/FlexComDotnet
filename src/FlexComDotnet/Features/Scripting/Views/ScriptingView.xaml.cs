@@ -26,8 +26,8 @@ public partial class ScriptingView : UserControl
         _viewModel = viewModel;
         DataContext = viewModel;
 
-        var library = App.Services.GetRequiredService<ScriptMcpWorkspace>();
-        library.DeletionRequested += (operationId, message) => Dispatcher.BeginInvoke(() =>
+        if (App.Services?.GetService<ScriptMcpWorkspace>() is { } library)
+            library.DeletionRequested += (operationId, message) => Dispatcher.BeginInvoke(() =>
         {
             var accepted = MessageBox.Show(Window.GetWindow(this), message, "MCP 脚本删除请求",
                 MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
@@ -81,9 +81,12 @@ public partial class ScriptingView : UserControl
 
     private static string ReadOrCreateCredential()
     {
-        var directory = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FlexComDotnet");
+        var configFile = App.Services.GetRequiredService<Core.Features.Serial.Services.IConfigurationService>().ConfigFilePath;
+        var directory = System.IO.Path.GetDirectoryName(configFile)!;
         System.IO.Directory.CreateDirectory(directory);
-        var path = System.IO.Path.Combine(directory, "mcp-credential");
+        var scripts = App.Services.GetRequiredService<Core.Features.Scripting.Services.IScriptManager>().ScriptsDirectory;
+        var libraryKey = SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(System.IO.Path.GetFullPath(scripts).ToUpperInvariant()));
+        var path = System.IO.Path.Combine(directory, $"mcp-{Convert.ToHexString(libraryKey)[..16]}.credential");
         if (System.IO.File.Exists(path))
             return Convert.ToBase64String(ProtectedData.Unprotect(System.IO.File.ReadAllBytes(path), null, DataProtectionScope.CurrentUser));
         var token = RandomNumberGenerator.GetBytes(32);
