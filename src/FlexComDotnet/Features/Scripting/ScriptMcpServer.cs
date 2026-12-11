@@ -19,6 +19,7 @@ public sealed class ScriptMcpServer(IScriptManager manager, ScriptMcpWorkspace w
         ArgumentException.ThrowIfNullOrWhiteSpace(credential);
         if (_app != null) throw new InvalidOperationException("MCP 服务已启动");
         var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { Args = [] });
+        builder.Configuration.Sources.Clear();
         builder.Logging.ClearProviders();
         builder.WebHost.ConfigureKestrel(options => options.Listen(IPAddress.Loopback, port));
         builder.Services.AddMcpServer().WithHttpTransport(options => options.Stateless = true)

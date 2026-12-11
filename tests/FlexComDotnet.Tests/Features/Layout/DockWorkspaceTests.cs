@@ -77,6 +77,17 @@ public class DockWorkspaceTests
     });
 
     [Fact]
+    public void ClosingInactiveScriptKeepsActiveDocument() => RunSta(() =>
+    {
+        var workspace = new DockWorkspace { CenterContentElement = new TextBox() };
+        workspace.ResetLayout();
+        workspace.OpenDocument("script:background", "old", () => new TextBox());
+        workspace.OpenDocument("script:current", "current", () => new TextBox());
+        Assert.True(workspace.TryCloseDocumentAsync("script:background").GetAwaiter().GetResult());
+        Assert.Equal("script:current", workspace.Manager.Layout.ActiveContent?.ContentId);
+    });
+
+    [Fact]
     public void RestoreDocuments_ShouldResolveSavedIdsAndSkipUnavailablePages() => RunSta(() =>
     {
         var first = new DockWorkspace { CenterContentElement = new TextBox() };

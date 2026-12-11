@@ -349,11 +349,13 @@ public sealed class DockWorkspace : UserControl
         try
         {
             if (!await page.CanClose()) { RestoreFocus(page.Model); return false; }
+            var wasActive = page.Model.IsActive;
             page.Model.Parent?.RemoveChild(page.Model);
             _documents.Remove(id);
             page.Model.Content = null;
             page.Release?.Invoke();
             Manager.Layout.CollectGarbage();
+            if (!wasActive) return true;
             var next = Manager.Layout.Descendents().OfType<LayoutContent>()
                 .FirstOrDefault(p => p.Content != null && (p is not LayoutAnchorable tool || !tool.IsHidden));
             if (next != null) RestoreFocus(next);

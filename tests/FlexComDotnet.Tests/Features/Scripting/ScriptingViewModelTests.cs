@@ -425,6 +425,20 @@ public class ScriptingViewModelHookPersistenceTests : IDisposable
     }
 
     [Fact]
+    public void FailedManualDeletionKeepsActiveBinding()
+    {
+        _viewModel.RxHookScriptId = "busy";
+        _viewModel.RxHookEnabled = true;
+        _viewModel.SelectedScript = new ScriptFileInfo { Id = "busy" };
+        _viewModel.ConfirmAction = _ => true;
+        _mockManager.Setup(m => m.DeleteScript("busy")).Returns(false);
+        _viewModel.DeleteScriptCommand.Execute(null);
+        Assert.Equal("busy", _viewModel.RxHookScriptId);
+        Assert.True(_viewModel.RxHookEnabled);
+        Assert.Equal("busy", _viewModel.SelectedScript?.Id);
+    }
+
+    [Fact]
     public void DeleteScript_WithHookBinding_UserCancels_ShouldNotDelete()
     {
         var script = new ScriptFileInfo { Id = "bound-script", Name = "test" };

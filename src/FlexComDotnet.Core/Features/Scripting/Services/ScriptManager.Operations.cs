@@ -21,23 +21,31 @@ public partial class ScriptManager
 
     public ScriptChangeResult? GetOperation(Guid operationId)
     {
-        lock (_lock) return Receipts.GetValueOrDefault(operationId)?.Result;
+        lock (_lock)
+        {
+            using var lease = OpenLibrary();
+            return Receipts.GetValueOrDefault(operationId)?.Result;
+        }
     }
 
     private static string Fingerprint(ScriptMutation request) =>
         Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(request)));
 
-    public ScriptChangeResult RecordDecision(ScriptMutation request, string status)
+    public ScriptChangeResult RecordDecision(ScriptMutation request, string status, string? detail = null) =>
+        RecordOutcome(request, new(status, request.Id, request.Version, detail));
+
+    private ScriptChangeResult RecordOutcome(ScriptMutation request, ScriptChangeResult result)
     {
         lock (_lock)
         {
+            if (request.OperationId == Guid.Empty) throw new ArgumentException("需要非空操作 UUID");
+            using var lease = OpenLibrary();
             var signature = Fingerprint(request);
             if (Receipts.TryGetValue(request.OperationId, out var prior))
             {
                 if (prior.Fingerprint != signature) return new("operation_mismatch", request.Id);
                 if (prior.Result.Status != "pending_confirmation") return prior.Result;
             }
-            var result = new ScriptChangeResult(status, request.Id, request.Version);
             var next = new Dictionary<Guid, Receipt>(Receipts) { [request.OperationId] = new(signature, result) };
             _transaction.Commit(new() { ["_operations.json"] = JsonSerializer.SerializeToUtf8Bytes(next) });
             _receipts = next;
@@ -51,6 +59,7 @@ public partial class ScriptManager
         lock (_lock)
         {
             if (request.OperationId == Guid.Empty) throw new ArgumentException("需要非空操作 UUID");
+            using var lease = OpenLibrary();
             var fingerprint = Fingerprint(request);
             if (Receipts.TryGetValue(request.OperationId, out var previous))
             {
@@ -59,10 +68,10 @@ public partial class ScriptManager
                     return previous.Result;
             }
 
-            var snapshot = ReadSnapshot(request.Id);
+            var snapshot = SnapshotFromIndex(request.Id);
             var create = request.Kind == "create";
-            if (!create && snapshot == null) return new("not_found", request.Id);
-            if (!create && request.Version != snapshot!.Version) return new("version_conflict", request.Id, snapshot.Version);
+            if (!create && snapshot == null) return RecordOutcome(request, new("not_found", request.Id));
+            if (!create && request.Version != snapshot!.Version) return RecordOutcome(request, new("version_conflict", request.Id, snapshot.Version));
             var script = create ? NewScript(request.Name!) : GetScript(request.Id)!;
             string? content = null;
             switch (request.Kind)
@@ -76,7 +85,7 @@ public partial class ScriptManager
                     var first = source.IndexOf(request.Match, StringComparison.Ordinal);
                     var count = 0;
                     for (var offset = first; offset >= 0; offset = source.IndexOf(request.Match, offset + 1, StringComparison.Ordinal)) count++;
-                    if (count != 1) return new("match_count", script.Id, snapshot.Version, count.ToString());
+                    if (count != 1) return RecordOutcome(request, new("match_count", script.Id, snapshot.Version, count.ToString()));
                     content = source.Remove(first, request.Match.Length).Insert(first, request.Content);
                     break;
                 case "metadata":

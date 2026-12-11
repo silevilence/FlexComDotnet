@@ -59,6 +59,23 @@ public class ScriptTransactionTests : IDisposable
         var ambiguous = manager.Apply(patch with { OperationId = Guid.NewGuid(), Match = "甲", Version = snapshot.Version });
         Assert.Equal("match_count", ambiguous.Status);
         Assert.Equal("2", ambiguous.Detail);
+        var failedId = Guid.NewGuid();
+        var failed = patch with { OperationId = failedId, Match = "不存在", Version = snapshot.Version };
+        Assert.Equal("match_count", manager.Apply(failed).Status);
+        Assert.Equal("operation_mismatch", manager.Apply(failed with { Kind = "write" }).Status);
+        Assert.Equal("match_count", manager.GetOperation(failedId)?.Status);
+    }
+
+    [Fact]
+    public void SecondManagerCannotOverwriteNewerIndexFromSameLibrary()
+    {
+        var first = new ScriptManager(_directory.FullName);
+        var second = new ScriptManager(_directory.FullName);
+        var a = first.CreateScript("a", "one");
+        var b = second.CreateScript("b", "two");
+        var reopened = new ScriptManager(_directory.FullName);
+        Assert.NotNull(reopened.ReadSnapshot(a.Id));
+        Assert.NotNull(reopened.ReadSnapshot(b.Id));
     }
 
     public void Dispose() => _directory.Delete(true);

@@ -124,8 +124,8 @@ public partial class MainWindow : Window
 
         // 创建脚本视图
         var scriptPane = App.Services.GetRequiredService<ScriptingViewModel>();
-        _scriptingView = new ScriptingView(scriptPane);
         var scriptWorkspace = App.Services.GetRequiredService<Features.Scripting.ScriptMcpWorkspace>();
+        _scriptingView = new ScriptingView(scriptPane, scriptWorkspace);
         scriptWorkspace.Dispatcher = Dispatcher;
         scriptWorkspace.Attach(scriptPane);
 

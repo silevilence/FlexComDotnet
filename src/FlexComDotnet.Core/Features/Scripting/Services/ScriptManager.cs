@@ -40,8 +40,21 @@ public partial class ScriptManager : IScriptManager
 
         _configurationFile = configurationFile;
         _transaction = new ScriptFileTransaction(_scriptsDirectory, configurationFile);
-        _transaction.Recover();
-        LoadMetadata();
+        using var lease = OpenLibrary();
+    }
+
+    // A second app window/process may use the same library. Refresh the index before comparing versions.
+    private IDisposable OpenLibrary()
+    {
+        var lease = _transaction.Enter();
+        try
+        {
+            _transaction.Recover();
+            LoadMetadata();
+            _receipts = null;
+            return lease;
+        }
+        catch { lease.Dispose(); throw; }
     }
 
     #region 查询操作
@@ -51,6 +64,7 @@ public partial class ScriptManager : IScriptManager
     {
         lock (_lock)
         {
+            using var lease = OpenLibrary();
             return _scripts.Select(s => s.Clone()).ToList().AsReadOnly();
         }
     }
@@ -85,11 +99,16 @@ public partial class ScriptManager : IScriptManager
     {
         lock (_lock)
         {
-            var script = GetScript(scriptId);
-            var content = ReadScriptContent(scriptId);
-            if (script == null || content == null) return null;
-            return Snapshot(script, content);
+            using var lease = OpenLibrary();
+            return SnapshotFromIndex(scriptId);
         }
+    }
+
+    private ScriptSnapshot? SnapshotFromIndex(string scriptId)
+    {
+        var script = GetScript(scriptId);
+        var content = ReadScriptContent(scriptId);
+        return script == null || content == null ? null : Snapshot(script, content);
     }
 
     private static ScriptSnapshot Snapshot(ScriptFileInfo script, string content)
@@ -104,6 +123,7 @@ public partial class ScriptManager : IScriptManager
         ScriptFileInfo script;
         lock (_lock)
         {
+            using var lease = OpenLibrary();
             script = NewScript(name);
             CommitScript(script, content ?? GetDefaultTemplate(), delete: false);
         }
@@ -129,7 +149,8 @@ public partial class ScriptManager : IScriptManager
         ScriptChangeResult result;
         lock (_lock)
         {
-            var snapshot = ReadSnapshot(id);
+            using var lease = OpenLibrary();
+            var snapshot = SnapshotFromIndex(id);
             if (snapshot == null) return new("not_found", id);
             if (version != null && version != snapshot.Version) return new("version_conflict", id, snapshot.Version);
             var script = GetScript(id)!;
@@ -137,7 +158,7 @@ public partial class ScriptManager : IScriptManager
             if (description != null) script.Description = description;
             script.LastModifiedAt = DateTime.Now;
             CommitScript(script, content, delete);
-            result = delete ? new("deleted", id) : new("saved", id, ReadSnapshot(id)!.Version);
+            result = delete ? new("deleted", id) : new("saved", id, Snapshot(script, content ?? snapshot.Content).Version);
         }
         ScriptsChanged?.Invoke(this, EventArgs.Empty);
         return result;
@@ -280,7 +301,7 @@ public partial class ScriptManager : IScriptManager
 
     private void LoadMetadata()
     {
-        if (!File.Exists(_metadataFilePath)) return;
+        if (!File.Exists(_metadataFilePath)) { _scripts.Clear(); return; }
 
         var scripts = JsonSerializer.Deserialize<List<ScriptFileInfo>>(File.ReadAllBytes(_metadataFilePath), JsonOptions)
             ?? throw new InvalidDataException("脚本索引损坏");
@@ -289,6 +310,7 @@ public partial class ScriptManager : IScriptManager
             if (!script.FilePath.EndsWith(".lua", StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("脚本扩展名无效");
             _transaction.Resolve(script.FilePath);
         }
+        _scripts.Clear();
         _scripts.AddRange(scripts);
     }
 

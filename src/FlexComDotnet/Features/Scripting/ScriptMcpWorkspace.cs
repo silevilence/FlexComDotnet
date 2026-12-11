@@ -32,15 +32,16 @@ public sealed class ScriptMcpWorkspace(IScriptManager manager, IScriptHookServic
             var replay = manager.Apply(request);
             return replay.Status == "pending_confirmation" ? prior : replay;
         }
-        if (HasDraft(request.Id)) return new ScriptChangeResult("draft_conflict", request.Id);
+        if (HasDraft(request.Id)) return manager.RecordDecision(request, "draft_conflict");
         var bindings = Bindings(request.Id);
         if (request.Kind is "patch" or "write" && bindings.Any(b => b.Enabled))
-            return new("active_hook", request.Id, Detail: string.Join("、", bindings.Where(b => b.Enabled).Select(b => b.Name)));
+            return manager.RecordDecision(request, "active_hook", string.Join("、", bindings.Where(b => b.Enabled).Select(b => b.Name)));
         if (request.Kind != "delete" || bindings.Length == 0) return manager.Apply(request);
         var saved = manager.ReadSnapshot(request.Id);
-        if (saved?.Version != request.Version) return new("version_conflict", request.Id, saved?.Version);
+        if (saved == null || saved.Version != request.Version)
+            return manager.RecordDecision(request, saved == null ? "not_found" : "version_conflict");
         ExpirePending();
-        if (_pending != null) return new("confirmation_busy", request.Id);
+        if (_pending != null) return manager.RecordDecision(request, "confirmation_busy");
         var result = manager.RecordDecision(request, "pending_confirmation");
         _pending = new(request, bindings, DateTimeOffset.UtcNow.AddMinutes(2));
         DeletionRequested?.Invoke(request.OperationId, $"删除脚本“{saved!.Name}”并解除绑定：{string.Join("、", bindings.Select(b => b.Name))}？");

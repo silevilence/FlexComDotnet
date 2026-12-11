@@ -254,11 +254,22 @@ public partial class ScriptingViewModel : ObservableObject, IDisposable
                 return;
             }
 
-            // 级联清理 Hook 绑定
-            ClearHookBindingsForScript(scriptId);
         }
 
-        _manager.DeleteScript(scriptId);
+        try
+        {
+            if (!_manager.DeleteScript(scriptId))
+            {
+                StatusText = "删除失败：脚本不存在或无法写入";
+                return;
+            }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            StatusText = $"删除失败：{error.Message}";
+            return;
+        }
+        ClearHookBindingsForScript(scriptId);
         SelectedScript = null;
         RefreshScriptList();
     }

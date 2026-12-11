@@ -20,20 +20,31 @@ public partial class ScriptingView : UserControl
     private readonly ScriptingViewModel _viewModel;
 
 
-    public ScriptingView(ScriptingViewModel viewModel)
+    public ScriptingView(ScriptingViewModel viewModel, ScriptMcpWorkspace? library = null)
     {
         InitializeComponent();
         _viewModel = viewModel;
         DataContext = viewModel;
 
-        if (App.Services?.GetService<ScriptMcpWorkspace>() is { } library)
-            library.DeletionRequested += (operationId, message) => Dispatcher.BeginInvoke(() =>
+        if (library != null)
         {
-            var accepted = MessageBox.Show(Window.GetWindow(this), message, "MCP 脚本删除请求",
-                MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
-            try { McpStatus.Text = library.ResolveDeletion(operationId, accepted).Status; }
-            catch (Exception ex) { McpStatus.Text = $"删除失败：{ex.Message}"; }
-        });
+            library.DeletionRequested += (operationId, message) => Dispatcher.BeginInvoke(() =>
+            {
+                var accepted = MessageBox.Show(Window.GetWindow(this), message, "MCP 脚本删除请求",
+                    MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
+                try
+                {
+                    McpStatus.Text = library.ResolveDeletion(operationId, accepted).Status switch
+                    {
+                        "deleted" => "脚本已删除",
+                        "cancelled" => "已取消删除",
+                        "expired" => "删除请求已过期",
+                        _ => "脚本、草稿或绑定已变化，请重新读取后再删除"
+                    };
+                }
+                catch (Exception ex) { McpStatus.Text = $"删除失败：{ex.Message}"; }
+            });
+        }
 
         // 初始化代码预览编辑器
         InitializeCodePreviewEditor();
@@ -69,6 +80,11 @@ public partial class ScriptingView : UserControl
             }
             else await server.DisposeAsync();
             McpStatus.Text = server.Endpoint?.ToString() ?? string.Empty;
+        }
+        catch (Exception ex) when (ex.GetBaseException() is System.Net.Sockets.SocketException
+            { SocketErrorCode: System.Net.Sockets.SocketError.AddressAlreadyInUse })
+        {
+            McpStatus.Text = "本机端口 49372 已占用。请检查是否已有 FlexComDotnet 实例开启 MCP，然后重试。";
         }
         catch (Exception ex) { McpStatus.Text = $"MCP 启动或停止失败：{ex.GetBaseException().Message}"; }
         finally

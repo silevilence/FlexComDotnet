@@ -6,6 +6,25 @@ namespace FlexComDotnet.Core.Features.Scripting.Services;
 internal sealed class ScriptFileTransaction(string directory, string? configurationFile)
 {
     private string Journal => Path.Combine(directory, "_pending.json");
+    private readonly string _mutexName = "FlexCom.ScriptLibrary." + Convert.ToHexString(
+        System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Path.GetFullPath(directory).ToUpperInvariant())));
+
+    internal IDisposable Enter()
+    {
+        var mutex = new Mutex(false, _mutexName);
+        try
+        {
+            try { mutex.WaitOne(); }
+            catch (AbandonedMutexException) { /* Ownership was transferred; Recover inspects the undo record. */ }
+            return new Lease(mutex);
+        }
+        catch { mutex.Dispose(); throw; }
+    }
+
+    private sealed class Lease(Mutex mutex) : IDisposable
+    {
+        public void Dispose() { mutex.ReleaseMutex(); mutex.Dispose(); }
+    }
 
     internal void Recover()
     {

@@ -14,7 +14,7 @@ public interface IScriptManager
 
     ScriptSnapshot? ReadSnapshot(string scriptId);
     ScriptChangeResult Apply(ScriptMutation request, bool confirmedDelete = false);
-    ScriptChangeResult RecordDecision(ScriptMutation request, string status);
+    ScriptChangeResult RecordDecision(ScriptMutation request, string status, string? detail = null);
     ScriptChangeResult? GetOperation(Guid operationId);
 
     ScriptChangeResult ChangeScript(string id, string version, string? content = null, string? name = null,
