@@ -42,5 +42,24 @@ public class ScriptTransactionTests : IDisposable
         Assert.Equal("original", new ScriptManager(_directory.FullName).ReadSnapshot(script.Id)!.Content);
     }
 
+    [Fact]
+    public void ReplayAndPatchAfterReconnect()
+    {
+        var manager = new ScriptManager(_directory.FullName);
+        var request = new FlexComDotnet.Core.Features.Scripting.Models.ScriptMutation(Guid.NewGuid(), "create", Name: "同名", Content: "甲\r\n乙");
+        var result = manager.Apply(request);
+        manager = new ScriptManager(_directory.FullName);
+        Assert.Equal(result, manager.Apply(request));
+        Assert.Equal("operation_mismatch", manager.Apply(request with { Name = "其他" }).Status);
+        Assert.Single(manager.GetAllScripts());
+        var patch = request with { OperationId = Guid.NewGuid(), Kind = "patch", Id = result.Id, Version = result.Version, Match = "乙", Content = "甲" };
+        Assert.Equal("saved", manager.Apply(patch).Status);
+        var snapshot = manager.ReadSnapshot(result.Id)!;
+        Assert.Equal("甲\r\n甲", snapshot.Content);
+        var ambiguous = manager.Apply(patch with { OperationId = Guid.NewGuid(), Match = "甲", Version = snapshot.Version });
+        Assert.Equal("match_count", ambiguous.Status);
+        Assert.Equal("2", ambiguous.Detail);
+    }
+
     public void Dispose() => _directory.Delete(true);
 }

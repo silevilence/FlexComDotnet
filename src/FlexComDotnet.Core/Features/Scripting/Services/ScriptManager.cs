@@ -6,7 +6,7 @@ namespace FlexComDotnet.Core.Features.Scripting.Services;
 /// <summary>
 /// 脚本管理器实现 - 负责脚本文件的增删改查
 /// </summary>
-public class ScriptManager : IScriptManager
+public partial class ScriptManager : IScriptManager
 {
     private readonly string _scriptsDirectory;
     private readonly string _metadataFilePath;
@@ -85,10 +85,15 @@ public class ScriptManager : IScriptManager
             var script = GetScript(scriptId);
             var content = ReadScriptContent(scriptId);
             if (script == null || content == null) return null;
-            var bytes = JsonSerializer.SerializeToUtf8Bytes(new { script.Id, script.Name, script.Description, content, script.LastModifiedAt });
-            var version = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes));
-            return new(script.Id, script.Name, script.Description, content, version);
+            return Snapshot(script, content);
         }
+    }
+
+    private static ScriptSnapshot Snapshot(ScriptFileInfo script, string content)
+    {
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(new { script.Id, script.Name, script.Description, content, script.LastModifiedAt });
+        var version = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes));
+        return new(script.Id, script.Name, script.Description, content, version);
     }
 
     public ScriptFileInfo CreateScript(string name, string? content = null)
@@ -135,7 +140,7 @@ public class ScriptManager : IScriptManager
         return result;
     }
 
-    private void CommitScript(ScriptFileInfo script, string? content, bool delete)
+    private void CommitScript(ScriptFileInfo script, string? content, bool delete, Dictionary<string, byte[]?>? additional = null)
     {
         var next = _scripts.ToList();
         var index = next.FindIndex(s => s.Id == script.Id);
@@ -147,6 +152,8 @@ public class ScriptManager : IScriptManager
         if (delete) files[script.FilePath] = null;
         else if (content != null) files[script.FilePath] = System.Text.Encoding.UTF8.GetBytes(content);
         files["_scripts.json"] = JsonSerializer.SerializeToUtf8Bytes(next, JsonOptions);
+        if (additional != null)
+            foreach (var file in additional) files.Add(file.Key, file.Value);
         _transaction.Commit(files);
         _scripts.Clear();
         _scripts.AddRange(next);
