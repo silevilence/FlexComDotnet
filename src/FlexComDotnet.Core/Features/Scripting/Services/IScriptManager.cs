@@ -14,6 +14,9 @@ public interface IScriptManager
 
     ScriptSnapshot? ReadSnapshot(string scriptId);
 
+    ScriptChangeResult ChangeScript(string id, string version, string? content = null, string? name = null,
+        string? description = null, bool delete = false);
+
     /// <summary>
     /// 脚本列表变更事件
     /// </summary>

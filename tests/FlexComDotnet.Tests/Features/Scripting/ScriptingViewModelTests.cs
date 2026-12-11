@@ -45,9 +45,9 @@ public class ScriptingViewModelTests : IDisposable
     [Fact]
     public void RefreshSavedScript_ShouldUpdatePreviewWithoutOverwritingDirtyBuffer()
     {
-        _mockManager.Setup(m => m.ReadScriptContent("1")).Returns("original");
+        _mockManager.Setup(m => m.ReadSnapshot("1")).Returns(new ScriptSnapshot("1", "one", "", "original", "v1"));
         _viewModel.SelectedScript = new ScriptFileInfo { Id = "1" };
-        _mockManager.Setup(m => m.ReadScriptContent("1")).Returns("saved in document");
+        _mockManager.Setup(m => m.ReadSnapshot("1")).Returns(new ScriptSnapshot("1", "one", "", "saved in document", "v1"));
         _viewModel.RefreshSavedScript("1");
         _viewModel.EditorContent.Should().Be("saved in document");
         _viewModel.IsEditorDirty.Should().BeFalse();
@@ -59,7 +59,7 @@ public class ScriptingViewModelTests : IDisposable
     [Fact]
     public void SaveScript_WhenWriteFails_ShouldKeepDirtyDraft()
     {
-        _mockManager.Setup(m => m.ReadScriptContent("1")).Returns("saved");
+        _mockManager.Setup(m => m.ReadSnapshot("1")).Returns(new ScriptSnapshot("1", "one", "", "saved", "v1"));
         _viewModel.SelectedScript = new ScriptFileInfo { Id = "1", Name = "one" };
         _viewModel.EditorContent = "draft";
         _viewModel.SaveScriptCommand.Execute(null);
@@ -70,7 +70,7 @@ public class ScriptingViewModelTests : IDisposable
     [Fact]
     public void SelectScript_ShouldRetainUnsavedDraftWhenSwitchingBack()
     {
-        _mockManager.Setup(m => m.ReadScriptContent("1")).Returns("saved");
+        _mockManager.Setup(m => m.ReadSnapshot("1")).Returns(new ScriptSnapshot("1", "one", "", "saved", "v1"));
         var first = new ScriptFileInfo { Id = "1", Name = "one" };
         _viewModel.SelectedScript = first;
         _viewModel.EditorContent = "draft";
@@ -145,7 +145,7 @@ public class ScriptingViewModelTests : IDisposable
     public void SelectScript_ShouldLoadContent()
     {
         var scriptInfo = new ScriptFileInfo { Id = "1", Name = "script1" };
-        _mockManager.Setup(m => m.ReadScriptContent("1")).Returns("print('hello')");
+        _mockManager.Setup(m => m.ReadSnapshot("1")).Returns(new ScriptSnapshot("1", "one", "", "print('hello')", "v1"));
 
         _viewModel.SelectedScript = scriptInfo;
 
@@ -163,7 +163,7 @@ public class ScriptingViewModelTests : IDisposable
             .ReturnsAsync(ScriptExecutionResult.Succeeded(100));
 
         var scriptInfo = new ScriptFileInfo { Id = "1", Name = "run_test" };
-        _mockManager.Setup(m => m.ReadScriptContent("1")).Returns("x = 1");
+        _mockManager.Setup(m => m.ReadSnapshot("1")).Returns(new ScriptSnapshot("1", "one", "", "x = 1", "v1"));
         _viewModel.SelectedScript = scriptInfo;
 
         _viewModel.RunScriptCommand.Execute(null);
@@ -193,14 +193,14 @@ public class ScriptingViewModelTests : IDisposable
     public void SaveScript_ShouldCallManager()
     {
         var scriptInfo = new ScriptFileInfo { Id = "1", Name = "save_test" };
-        _mockManager.Setup(m => m.ReadScriptContent("1")).Returns("original");
-        _mockManager.Setup(m => m.SaveScriptContent("1", It.IsAny<string>())).Returns(true);
+        _mockManager.Setup(m => m.ReadSnapshot("1")).Returns(new ScriptSnapshot("1", "one", "", "original", "v1"));
+        _mockManager.Setup(m => m.ChangeScript("1", "v1", It.IsAny<string>(), null, null, false)).Returns(new ScriptChangeResult("saved", "1", "v2"));
 
         _viewModel.SelectedScript = scriptInfo;
         _viewModel.EditorContent = "updated content";
         _viewModel.SaveScriptCommand.Execute(null);
 
-        _mockManager.Verify(m => m.SaveScriptContent("1", "updated content"), Times.Once);
+        _mockManager.Verify(m => m.ChangeScript("1", "v1", "updated content", null, null, false), Times.Once);
     }
 
     [Fact]

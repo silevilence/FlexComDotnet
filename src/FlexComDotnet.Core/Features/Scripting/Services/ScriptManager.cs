@@ -12,6 +12,7 @@ public class ScriptManager : IScriptManager
     private readonly string _metadataFilePath;
     private readonly List<ScriptFileInfo> _scripts = [];
     private readonly object _lock = new();
+    private readonly ScriptFileTransaction _transaction;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -35,6 +36,8 @@ public class ScriptManager : IScriptManager
             Directory.CreateDirectory(_scriptsDirectory);
         }
 
+        _transaction = new ScriptFileTransaction(_scriptsDirectory);
+        _transaction.Recover();
         LoadMetadata();
     }
 
@@ -66,7 +69,7 @@ public class ScriptManager : IScriptManager
             var script = _scripts.FirstOrDefault(s => s.Id == scriptId);
             if (script == null) return null;
 
-            var fullPath = Path.Combine(_scriptsDirectory, script.FilePath);
+            var fullPath = _transaction.Resolve(script.FilePath);
             if (!File.Exists(fullPath)) return null;
 
             return File.ReadAllText(fullPath);
@@ -88,118 +91,78 @@ public class ScriptManager : IScriptManager
         }
     }
 
-    #region 创建操作
-
-    /// <inheritdoc />
     public ScriptFileInfo CreateScript(string name, string? content = null)
     {
+        ScriptFileInfo script;
         lock (_lock)
         {
-            var id = Guid.NewGuid().ToString("N");
-            var fileName = $"{SanitizeFileName(name)}_{id[..8]}.lua";
-            var now = DateTime.Now;
-
-            var scriptInfo = new ScriptFileInfo
-            {
-                Id = id,
-                Name = name,
-                FilePath = fileName,
-                CreatedAt = now,
-                LastModifiedAt = now
-            };
-
-            // 写入脚本文件
-            var fullPath = Path.Combine(_scriptsDirectory, fileName);
-            var scriptContent = content ?? GetDefaultTemplate();
-            File.WriteAllText(fullPath, scriptContent);
-
-            // 添加到列表并保存元数据
-            _scripts.Add(scriptInfo);
-            SaveMetadata();
-
-            ScriptsChanged?.Invoke(this, EventArgs.Empty);
-
-            return scriptInfo.Clone();
+            script = NewScript(name);
+            CommitScript(script, content ?? GetDefaultTemplate(), delete: false);
         }
+        ScriptsChanged?.Invoke(this, EventArgs.Empty);
+        return script.Clone();
     }
 
-    #endregion
-
-    #region 更新操作
-
-    /// <inheritdoc />
-    public bool UpdateScriptInfo(string scriptId, string? name = null, string? description = null)
+    private static ScriptFileInfo NewScript(string name)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        var script = new ScriptFileInfo { Name = name };
+        script.FilePath = $"{SanitizeFileName(name)}_{script.Id}.lua";
+        return script;
+    }
+
+    public ScriptChangeResult ChangeScript(string id, string version, string? content = null, string? name = null,
+        string? description = null, bool delete = false)
+        => Change(id, version, content, name, description, delete);
+
+    private ScriptChangeResult Change(string id, string? version, string? content = null, string? name = null,
+        string? description = null, bool delete = false)
+    {
+        ScriptChangeResult result;
         lock (_lock)
         {
-            var script = _scripts.FirstOrDefault(s => s.Id == scriptId);
-            if (script == null) return false;
-
+            var snapshot = ReadSnapshot(id);
+            if (snapshot == null) return new("not_found", id);
+            if (version != null && version != snapshot.Version) return new("version_conflict", id, snapshot.Version);
+            var script = GetScript(id)!;
             if (name != null) script.Name = name;
             if (description != null) script.Description = description;
             script.LastModifiedAt = DateTime.Now;
-
-            SaveMetadata();
-            ScriptsChanged?.Invoke(this, EventArgs.Empty);
-
-            return true;
+            CommitScript(script, content, delete);
+            result = delete ? new("deleted", id) : new("saved", id, ReadSnapshot(id)!.Version);
         }
+        ScriptsChanged?.Invoke(this, EventArgs.Empty);
+        return result;
     }
 
-    /// <inheritdoc />
+    private void CommitScript(ScriptFileInfo script, string? content, bool delete)
+    {
+        var next = _scripts.ToList();
+        var index = next.FindIndex(s => s.Id == script.Id);
+        if (delete) next.RemoveAt(index);
+        else if (index >= 0) next[index] = script;
+        else next.Add(script);
+
+        var files = new Dictionary<string, byte[]?>();
+        if (delete) files[script.FilePath] = null;
+        else if (content != null) files[script.FilePath] = System.Text.Encoding.UTF8.GetBytes(content);
+        files["_scripts.json"] = JsonSerializer.SerializeToUtf8Bytes(next, JsonOptions);
+        _transaction.Commit(files);
+        _scripts.Clear();
+        _scripts.AddRange(next);
+    }
+
+    public bool UpdateScriptInfo(string scriptId, string? name = null, string? description = null)
+        => Change(scriptId, null, name: name, description: description).Status == "saved";
+
     public bool SaveScriptContent(string scriptId, string content)
     {
-        lock (_lock)
-        {
-            var script = _scripts.FirstOrDefault(s => s.Id == scriptId);
-            if (script == null) return false;
-
-            var fullPath = Path.Combine(_scriptsDirectory, script.FilePath);
-
-            try
-            {
-                File.WriteAllText(fullPath, content);
-                script.LastModifiedAt = DateTime.Now;
-                SaveMetadata();
-                return true;
-            }
-            catch
-            {
-                return false;
-            }
-        }
+        try { return Change(scriptId, null, content).Status == "saved"; }
+        catch (IOException) { return false; }
+        catch (UnauthorizedAccessException) { return false; }
     }
 
-    #endregion
-
-    #region 删除操作
-
-    /// <inheritdoc />
-    public bool DeleteScript(string scriptId)
-    {
-        lock (_lock)
-        {
-            var script = _scripts.FirstOrDefault(s => s.Id == scriptId);
-            if (script == null) return false;
-
-            // 删除磁盘文件
-            var fullPath = Path.Combine(_scriptsDirectory, script.FilePath);
-            if (File.Exists(fullPath))
-            {
-                File.Delete(fullPath);
-            }
-
-            // 从列表移除
-            _scripts.Remove(script);
-            SaveMetadata();
-
-            ScriptsChanged?.Invoke(this, EventArgs.Empty);
-
-            return true;
-        }
-    }
-
-    #endregion
+    public bool DeleteScript(string scriptId) => Change(scriptId, null, delete: true).Status == "deleted";
 
     #region 工具方法
 
@@ -294,33 +257,14 @@ public class ScriptManager : IScriptManager
     {
         if (!File.Exists(_metadataFilePath)) return;
 
-        try
+        var scripts = JsonSerializer.Deserialize<List<ScriptFileInfo>>(File.ReadAllBytes(_metadataFilePath), JsonOptions)
+            ?? throw new InvalidDataException("脚本索引损坏");
+        foreach (var script in scripts)
         {
-            var json = File.ReadAllText(_metadataFilePath);
-            var scripts = JsonSerializer.Deserialize<List<ScriptFileInfo>>(json, JsonOptions);
-            if (scripts != null)
-            {
-                _scripts.Clear();
-                _scripts.AddRange(scripts);
-            }
+            if (!script.FilePath.EndsWith(".lua", StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("脚本扩展名无效");
+            _transaction.Resolve(script.FilePath);
         }
-        catch
-        {
-            // 忽略反序列化错误，使用空列表
-        }
-    }
-
-    private void SaveMetadata()
-    {
-        try
-        {
-            var json = JsonSerializer.Serialize(_scripts, JsonOptions);
-            File.WriteAllText(_metadataFilePath, json);
-        }
-        catch
-        {
-            // 忽略序列化错误
-        }
+        _scripts.AddRange(scripts);
     }
 
     private static string SanitizeFileName(string name)

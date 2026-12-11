@@ -168,6 +168,7 @@ public partial class ScriptingViewModel : ObservableObject, IDisposable
 
     private readonly Dictionary<string, string> _editorDrafts = [];
     private string _savedEditorContent = string.Empty;
+    private string _savedVersion = string.Empty;
     public bool IsEditorDirty => SelectedScript != null && EditorContent != _savedEditorContent;
 
     /// <summary>Refresh a read-only preview after another editor saves the file.</summary>
@@ -188,8 +189,9 @@ public partial class ScriptingViewModel : ObservableObject, IDisposable
     {
         if (value != null)
         {
-            var content = _manager.ReadScriptContent(value.Id);
-            _savedEditorContent = content ?? string.Empty;
+            var snapshot = _manager.ReadSnapshot(value.Id);
+            _savedEditorContent = snapshot?.Content ?? string.Empty;
+            _savedVersion = snapshot?.Version ?? string.Empty;
             EditorContent = _editorDrafts.GetValueOrDefault(value.Id, _savedEditorContent);
         }
         else
@@ -329,11 +331,19 @@ public partial class ScriptingViewModel : ObservableObject, IDisposable
     {
         if (SelectedScript == null) return;
 
-        if (!_manager.SaveScriptContent(SelectedScript.Id, EditorContent))
+        ScriptChangeResult? result;
+        try { result = _manager.ChangeScript(SelectedScript.Id, _savedVersion, content: EditorContent); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            StatusText = "保存失败：脚本不存在或无法写入";
+            StatusText = $"保存失败：{error.Message}";
             return;
         }
+        if (result?.Status != "saved")
+        {
+            StatusText = "保存失败：脚本已更改或不存在，草稿已保留";
+            return;
+        }
+        _savedVersion = result.Version!;
         _savedEditorContent = EditorContent;
         _editorDrafts.Remove(SelectedScript.Id);
         OnPropertyChanged(nameof(IsEditorDirty));
