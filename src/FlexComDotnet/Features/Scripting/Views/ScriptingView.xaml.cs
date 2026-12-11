@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Security.Cryptography;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -42,6 +43,53 @@ public partial class ScriptingView : UserControl
             System.Windows.MessageBox.Show(message, "确认删除",
                 System.Windows.MessageBoxButton.YesNo,
                 System.Windows.MessageBoxImage.Warning) == System.Windows.MessageBoxResult.Yes;
+    }
+
+    private string? _credential;
+
+    private async void ToggleMcp_Click(object sender, RoutedEventArgs e)
+    {
+        McpToggle.IsEnabled = false;
+        var server = App.Services.GetRequiredService<ScriptMcpServer>();
+        try
+        {
+            if (server.Endpoint == null)
+            {
+                _credential = ReadOrCreateCredential();
+                await server.StartAsync(49372, _credential);
+            }
+            else await server.DisposeAsync();
+            McpStatus.Text = server.Endpoint?.ToString() ?? string.Empty;
+        }
+        catch (Exception ex) { McpStatus.Text = $"MCP 启动或停止失败：{ex.GetBaseException().Message}"; }
+        finally
+        {
+            McpToggle.Content = server.Endpoint == null ? "开启本机 MCP" : "关闭本机 MCP";
+            McpCopy.IsEnabled = server.Endpoint != null;
+            McpToggle.IsEnabled = true;
+        }
+    }
+
+    private static string ReadOrCreateCredential()
+    {
+        var directory = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FlexComDotnet");
+        System.IO.Directory.CreateDirectory(directory);
+        var path = System.IO.Path.Combine(directory, "mcp-credential");
+        if (System.IO.File.Exists(path))
+            return Convert.ToBase64String(ProtectedData.Unprotect(System.IO.File.ReadAllBytes(path), null, DataProtectionScope.CurrentUser));
+        var token = RandomNumberGenerator.GetBytes(32);
+        using var stream = new System.IO.FileStream(path, System.IO.FileMode.CreateNew, System.IO.FileAccess.Write, System.IO.FileShare.None);
+        stream.Write(ProtectedData.Protect(token, null, DataProtectionScope.CurrentUser));
+        return Convert.ToBase64String(token);
+    }
+
+    private void CopyMcp_Click(object sender, RoutedEventArgs e)
+    {
+        var endpoint = App.Services.GetRequiredService<ScriptMcpServer>().Endpoint;
+        if (endpoint == null) return;
+        var config = new { mcpServers = new { flexcom = new { url = endpoint, headers = new { Authorization = "Bearer " + _credential } } } };
+        Clipboard.SetText(System.Text.Json.JsonSerializer.Serialize(config));
+        McpStatus.Text = $"已复制含访问凭据的配置 · {endpoint}";
     }
 
     private void InitializeCodePreviewEditor()

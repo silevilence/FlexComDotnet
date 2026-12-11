@@ -75,6 +75,19 @@ public class ScriptManager : IScriptManager
 
     #endregion
 
+    public ScriptSnapshot? ReadSnapshot(string scriptId)
+    {
+        lock (_lock)
+        {
+            var script = GetScript(scriptId);
+            var content = ReadScriptContent(scriptId);
+            if (script == null || content == null) return null;
+            var bytes = JsonSerializer.SerializeToUtf8Bytes(new { script.Id, script.Name, script.Description, content, script.LastModifiedAt });
+            var version = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes));
+            return new(script.Id, script.Name, script.Description, content, version);
+        }
+    }
+
     #region 创建操作
 
     /// <inheritdoc />

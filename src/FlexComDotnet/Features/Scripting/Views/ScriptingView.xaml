@@ -118,6 +118,11 @@
                            Foreground="{DynamicResource TextPrimaryBrush}"/>
             </Border>
 
+            <WrapPanel Margin="6,2">
+                <Button x:Name="McpToggle" Content="开启本机 MCP" Click="ToggleMcp_Click" Style="{StaticResource ActionButtonStyle}"/>
+                <Button x:Name="McpCopy" Content="复制连接配置" Click="CopyMcp_Click" IsEnabled="False" Style="{StaticResource ActionButtonStyle}"/>
+            </WrapPanel>
+            <TextBlock x:Name="McpStatus" Margin="8,0" TextWrapping="Wrap"/>
             <!-- 新建脚本 -->
             <Border Padding="6"
                     BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">

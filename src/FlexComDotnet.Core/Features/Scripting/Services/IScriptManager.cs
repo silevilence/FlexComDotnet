@@ -12,6 +12,8 @@ public interface IScriptManager
     /// </summary>
     string ScriptsDirectory { get; }
 
+    ScriptSnapshot? ReadSnapshot(string scriptId);
+
     /// <summary>
     /// 脚本列表变更事件
     /// </summary>

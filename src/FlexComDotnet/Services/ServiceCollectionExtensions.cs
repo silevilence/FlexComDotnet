@@ -118,6 +118,7 @@ public static class ServiceCollectionExtensions
             var scriptsDir = System.IO.Path.Combine(dataDirectory ?? AppDomain.CurrentDomain.BaseDirectory, "scripts");
             return new ScriptManager(scriptsDir);
         });
+        services.AddSingleton<Features.Scripting.ScriptMcpServer>();
         services.AddSingleton<IScriptHookService>(sp =>
         {
             var scriptManager = sp.GetRequiredService<IScriptManager>();
