@@ -123,7 +123,11 @@ public partial class MainWindow : Window
         _autoReplyView = new AutoReplyView(App.Services.GetRequiredService<AutoReplyViewModel>());
 
         // 创建脚本视图
-        _scriptingView = new ScriptingView(App.Services.GetRequiredService<ScriptingViewModel>());
+        var scriptPane = App.Services.GetRequiredService<ScriptingViewModel>();
+        _scriptingView = new ScriptingView(scriptPane);
+        var scriptWorkspace = App.Services.GetRequiredService<Features.Scripting.ScriptMcpWorkspace>();
+        scriptWorkspace.Dispatcher = Dispatcher;
+        scriptWorkspace.Attach(scriptPane);
 
         // 创建数据可视化视图
         var visualizationViewModel = App.Services.GetRequiredService<DataVisualizationViewModel>();
@@ -477,13 +481,24 @@ public partial class MainWindow : Window
                 App.Services.GetRequiredService<Core.Features.Scripting.Services.IScriptEngine>(), manager,
                 App.Services.GetRequiredService<Core.Features.Scripting.Services.IScriptApiBridge>());
             vm.SelectedScript = script;
+            var library = App.Services.GetRequiredService<Features.Scripting.ScriptMcpWorkspace>();
+            library.Attach(vm);
             vm.PropertyChanged += (_, args) =>
             {
-                if (args.PropertyName == nameof(ScriptingViewModel.IsEditorDirty) && !vm.IsEditorDirty)
-                    ((ScriptingViewModel)_scriptingView.DataContext).RefreshSavedScript(scriptId);
+                if (args.PropertyName == nameof(vm.SelectedScript) && vm.SelectedScript == null)
+                    _ = Workspace.TryCloseDocumentAsync("script:" + scriptId);
             };
+            script.PropertyChanged += OnScriptInfoChanged;
+            void OnScriptInfoChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
+            {
+                if (args.PropertyName == nameof(script.Name)) Workspace.RenameDocument("script:" + scriptId, script.Name);
+            }
             return view = new ScriptEditorView(vm, App.Services.GetRequiredService<IProtocolParserService>());
-        }, () => view!.RequestCloseAsync(), () => view!.Release());
+        }, () => view!.RequestCloseAsync(), () =>
+        {
+            App.Services.GetRequiredService<Features.Scripting.ScriptMcpWorkspace>().Detach((ScriptingViewModel)view!.DataContext);
+            view.Release();
+        });
     }
 
     public void OpenProtocolParse(string hex)

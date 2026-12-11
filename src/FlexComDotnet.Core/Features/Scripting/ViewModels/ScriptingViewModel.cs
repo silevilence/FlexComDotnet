@@ -166,7 +166,9 @@ public partial class ScriptingViewModel : ObservableObject, IDisposable
 
     #region 属性变更处理
 
-    private readonly Dictionary<string, string> _editorDrafts = [];
+    private sealed record Draft(string Text, string Saved, string Version);
+    private readonly Dictionary<string, Draft> _editorDrafts = [];
+    public bool HasDraft(string id) => SelectedScript?.Id == id ? IsEditorDirty : _editorDrafts.ContainsKey(id);
     private string _savedEditorContent = string.Empty;
     private string _savedVersion = string.Empty;
     public bool IsEditorDirty => SelectedScript != null && EditorContent != _savedEditorContent;
@@ -182,7 +184,9 @@ public partial class ScriptingViewModel : ObservableObject, IDisposable
 
     partial void OnSelectedScriptChanging(ScriptFileInfo? value)
     {
-        if (SelectedScript != null && IsEditorDirty) _editorDrafts[SelectedScript.Id] = EditorContent;
+        if (SelectedScript == null) return;
+        if (IsEditorDirty) _editorDrafts[SelectedScript.Id] = new(EditorContent, _savedEditorContent, _savedVersion);
+        else _editorDrafts.Remove(SelectedScript.Id);
     }
 
     partial void OnSelectedScriptChanged(ScriptFileInfo? value)
@@ -192,7 +196,13 @@ public partial class ScriptingViewModel : ObservableObject, IDisposable
             var snapshot = _manager.ReadSnapshot(value.Id);
             _savedEditorContent = snapshot?.Content ?? string.Empty;
             _savedVersion = snapshot?.Version ?? string.Empty;
-            EditorContent = _editorDrafts.GetValueOrDefault(value.Id, _savedEditorContent);
+            if (_editorDrafts.Remove(value.Id, out var draft))
+            {
+                _savedEditorContent = draft.Saved;
+                _savedVersion = draft.Version;
+                EditorContent = draft.Text;
+            }
+            else EditorContent = _savedEditorContent;
         }
         else
         {
@@ -458,7 +468,16 @@ public partial class ScriptingViewModel : ObservableObject, IDisposable
 
     private void OnScriptsChanged(object? sender, EventArgs args)
     {
-        RefreshScriptList();
+        RunOnUiThread(() =>
+        {
+            RefreshScriptList();
+            if (SelectedScript == null) return;
+            var info = Scripts.FirstOrDefault(s => s.Id == SelectedScript.Id);
+            if (info == null) { SelectedScript = null; return; }
+            SelectedScript.Name = info.Name;
+            SelectedScript.Description = info.Description;
+            RefreshSavedScript(info.Id);
+        });
     }
 
     private void OnHookLogOutput(object? sender, ScriptLogEntry entry)
@@ -524,11 +543,18 @@ public partial class ScriptingViewModel : ObservableObject, IDisposable
     private void RefreshScriptList()
     {
         var scripts = _manager.GetAllScripts();
-        Scripts.Clear();
+        var current = Scripts.ToDictionary(script => script.Id);
         foreach (var script in scripts)
         {
-            Scripts.Add(script);
+            if (!current.Remove(script.Id, out var existing)) Scripts.Add(script);
+            else
+            {
+                existing.Name = script.Name;
+                existing.Description = script.Description;
+                existing.LastModifiedAt = script.LastModifiedAt;
+            }
         }
+        foreach (var removed in current.Values) Scripts.Remove(removed);
     }
 
     private void LoadHookSettings()

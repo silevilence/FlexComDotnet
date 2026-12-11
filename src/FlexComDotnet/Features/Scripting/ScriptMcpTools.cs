@@ -5,13 +5,13 @@ using ModelContextProtocol.Server;
 
 namespace FlexComDotnet.Features.Scripting;
 
-public sealed class ScriptMcpTools(IScriptManager manager)
+public sealed class ScriptMcpTools(IScriptManager manager, ScriptMcpWorkspace workspace)
 {
     [McpServerTool(Name = "list_scripts", ReadOnly = true), Description("List saved Lua scripts. Address scripts by ID, including scripts sharing a name.")]
     public object ListScripts() => manager.GetAllScripts().Select(s => new { s.Id, s.Name, s.Description }).ToArray();
 
     [McpServerTool(Name = "read_script", ReadOnly = true), Description("Read saved Lua source, metadata and revision for one script ID.")]
-    public object ReadScript(string id) => manager.ReadSnapshot(id) ?? throw new InvalidOperationException("脚本不存在");
+    public object ReadScript(string id) => workspace.Read(id);
 
     [McpServerTool(Name = "create_script"), Description("Create a Lua script. Supply a fresh operation UUID. Retry the identical request with that UUID after a lost response.")]
     public ScriptChangeResult Create(Guid operationId, string name, string? content = null)
@@ -32,5 +32,5 @@ public sealed class ScriptMcpTools(IScriptManager manager)
     [McpServerTool(Name = "get_operation", ReadOnly = true), Description("Look up the outcome of a previous script operation by UUID.")]
     public ScriptChangeResult GetOperation(Guid operationId) => manager.GetOperation(operationId) ?? new("unknown_operation", "");
 
-    private ScriptChangeResult Apply(ScriptMutation request) => manager.Apply(request);
+    private ScriptChangeResult Apply(ScriptMutation request) => workspace.Apply(request);
 }

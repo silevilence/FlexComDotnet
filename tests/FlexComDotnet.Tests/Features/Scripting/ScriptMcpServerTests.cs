@@ -16,7 +16,7 @@ public class ScriptMcpServerTests
         {
             var manager = new ScriptManager(dir.FullName);
             var script = manager.CreateScript("日志", "FCom.log('你好')");
-            await using var server = new ScriptMcpServer(manager);
+            await using var server = new ScriptMcpServer(manager, new ScriptMcpWorkspace(manager));
             await server.StartAsync(0, "test-credential");
             using var http = new HttpClient();
             Assert.Equal(HttpStatusCode.Unauthorized, (await http.GetAsync(server.Endpoint)).StatusCode);

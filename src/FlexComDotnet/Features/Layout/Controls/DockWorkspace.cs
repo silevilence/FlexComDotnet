@@ -338,6 +338,11 @@ public sealed class DockWorkspace : UserControl
         return pane;
     }
 
+    public void RenameDocument(string id, string title)
+    {
+        if (_documents.TryGetValue(id, out var page)) page.Model.Title = title;
+    }
+
     public async Task<bool> TryCloseDocumentAsync(string id)
     {
         if (!_documents.TryGetValue(id, out var page) || !_closing.Add(id)) return false;

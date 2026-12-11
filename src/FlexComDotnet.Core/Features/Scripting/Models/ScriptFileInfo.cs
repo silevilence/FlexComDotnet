@@ -5,7 +5,7 @@ namespace FlexComDotnet.Core.Features.Scripting.Models;
 /// <summary>
 /// 脚本文件信息
 /// </summary>
-public class ScriptFileInfo
+public class ScriptFileInfo : CommunityToolkit.Mvvm.ComponentModel.ObservableObject
 {
     /// <summary>
     /// 脚本唯一标识
@@ -17,7 +17,7 @@ public class ScriptFileInfo
     /// 脚本显示名称
     /// </summary>
     [JsonPropertyName("name")]
-    public string Name { get; set; } = string.Empty;
+    public string Name { get; set => SetProperty(ref field, value); } = string.Empty;
 
     /// <summary>
     /// 脚本文件路径（相对于脚本目录）
@@ -29,7 +29,7 @@ public class ScriptFileInfo
     /// 脚本描述
     /// </summary>
     [JsonPropertyName("description")]
-    public string Description { get; set; } = string.Empty;
+    public string Description { get; set => SetProperty(ref field, value); } = string.Empty;
 
     /// <summary>
     /// 创建时间
