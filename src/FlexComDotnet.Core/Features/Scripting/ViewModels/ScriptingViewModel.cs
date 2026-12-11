@@ -470,7 +470,14 @@ public partial class ScriptingViewModel : ObservableObject, IDisposable
     {
         RunOnUiThread(() =>
         {
-            RefreshScriptList();
+            _isLoadingHooks = true;
+            try
+            {
+                foreach (var id in new[] { RxHookScriptId, TxHookScriptId, ReplyHookScriptId }.OfType<string>().Distinct())
+                    if (_manager.GetScript(id) == null) ClearHookBindingsForScript(id);
+                RefreshScriptList();
+            }
+            finally { _isLoadingHooks = false; }
             if (SelectedScript == null) return;
             var info = Scripts.FirstOrDefault(s => s.Id == SelectedScript.Id);
             if (info == null) { SelectedScript = null; return; }

@@ -13,7 +13,8 @@ public interface IScriptManager
     string ScriptsDirectory { get; }
 
     ScriptSnapshot? ReadSnapshot(string scriptId);
-    ScriptChangeResult Apply(ScriptMutation request);
+    ScriptChangeResult Apply(ScriptMutation request, bool confirmedDelete = false);
+    ScriptChangeResult RecordDecision(ScriptMutation request, string status);
     ScriptChangeResult? GetOperation(Guid operationId);
 
     ScriptChangeResult ChangeScript(string id, string version, string? content = null, string? name = null,

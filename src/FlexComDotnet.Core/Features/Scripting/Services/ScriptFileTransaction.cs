@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace FlexComDotnet.Core.Features.Scripting.Services;
 
 /// <summary>The undo record is durable before any library file changes. Removing it commits the set.</summary>
-internal sealed class ScriptFileTransaction(string directory)
+internal sealed class ScriptFileTransaction(string directory, string? configurationFile)
 {
     private string Journal => Path.Combine(directory, "_pending.json");
 
@@ -23,6 +23,7 @@ internal sealed class ScriptFileTransaction(string directory)
 
     internal string Resolve(string name)
     {
+        if (name == "_hookConfig" && configurationFile != null) return configurationFile;
         if (name != Path.GetFileName(name) || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
             !(name.EndsWith(".lua", StringComparison.OrdinalIgnoreCase) || name == "_scripts.json" || name == "_operations.json"))
             throw new InvalidDataException("脚本库文件名无效");

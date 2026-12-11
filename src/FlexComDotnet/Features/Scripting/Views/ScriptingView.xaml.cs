@@ -26,6 +26,15 @@ public partial class ScriptingView : UserControl
         _viewModel = viewModel;
         DataContext = viewModel;
 
+        var library = App.Services.GetRequiredService<ScriptMcpWorkspace>();
+        library.DeletionRequested += (operationId, message) => Dispatcher.BeginInvoke(() =>
+        {
+            var accepted = MessageBox.Show(Window.GetWindow(this), message, "MCP 脚本删除请求",
+                MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
+            try { McpStatus.Text = library.ResolveDeletion(operationId, accepted).Status; }
+            catch (Exception ex) { McpStatus.Text = $"删除失败：{ex.Message}"; }
+        });
+
         // 初始化代码预览编辑器
         InitializeCodePreviewEditor();
 

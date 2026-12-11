@@ -24,15 +24,40 @@ public partial class ScriptManager
         lock (_lock) return Receipts.GetValueOrDefault(operationId)?.Result;
     }
 
-    public ScriptChangeResult Apply(ScriptMutation request)
+    private static string Fingerprint(ScriptMutation request) =>
+        Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(request)));
+
+    public ScriptChangeResult RecordDecision(ScriptMutation request, string status)
+    {
+        lock (_lock)
+        {
+            var signature = Fingerprint(request);
+            if (Receipts.TryGetValue(request.OperationId, out var prior))
+            {
+                if (prior.Fingerprint != signature) return new("operation_mismatch", request.Id);
+                if (prior.Result.Status != "pending_confirmation") return prior.Result;
+            }
+            var result = new ScriptChangeResult(status, request.Id, request.Version);
+            var next = new Dictionary<Guid, Receipt>(Receipts) { [request.OperationId] = new(signature, result) };
+            _transaction.Commit(new() { ["_operations.json"] = JsonSerializer.SerializeToUtf8Bytes(next) });
+            _receipts = next;
+            return result;
+        }
+    }
+
+    public ScriptChangeResult Apply(ScriptMutation request, bool confirmedDelete = false)
     {
         ScriptChangeResult result;
         lock (_lock)
         {
             if (request.OperationId == Guid.Empty) throw new ArgumentException("需要非空操作 UUID");
-            var fingerprint = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(request)));
+            var fingerprint = Fingerprint(request);
             if (Receipts.TryGetValue(request.OperationId, out var previous))
-                return previous.Fingerprint == fingerprint ? previous.Result : new("operation_mismatch", request.Id);
+            {
+                if (previous.Fingerprint != fingerprint) return new("operation_mismatch", request.Id);
+                if (!(confirmedDelete && request.Kind == "delete" && previous.Result.Status == "pending_confirmation"))
+                    return previous.Result;
+            }
 
             var snapshot = ReadSnapshot(request.Id);
             var create = request.Kind == "create";

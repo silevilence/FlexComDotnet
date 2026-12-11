@@ -30,7 +30,10 @@ public sealed class ScriptMcpTools(IScriptManager manager, ScriptMcpWorkspace wo
         => Apply(new(operationId, "metadata", id, version, Name: name, Description: description));
 
     [McpServerTool(Name = "get_operation", ReadOnly = true), Description("Look up the outcome of a previous script operation by UUID.")]
-    public ScriptChangeResult GetOperation(Guid operationId) => manager.GetOperation(operationId) ?? new("unknown_operation", "");
+    public ScriptChangeResult GetOperation(Guid operationId) => workspace.GetOperation(operationId) ?? new("unknown_operation", "");
+
+    [McpServerTool(Name = "delete_script", Destructive = true), Description("Delete by ID and saved version. Poll get_operation when the application requests confirmation.")]
+    public ScriptChangeResult Delete(Guid operationId, string id, string version) => Apply(new(operationId, "delete", id, version));
 
     private ScriptChangeResult Apply(ScriptMutation request) => workspace.Apply(request);
 }

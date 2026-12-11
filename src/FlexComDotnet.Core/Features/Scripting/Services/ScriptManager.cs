@@ -25,7 +25,9 @@ public partial class ScriptManager : IScriptManager
     /// <inheritdoc />
     public event EventHandler? ScriptsChanged;
 
-    public ScriptManager(string scriptsDirectory)
+    private readonly string? _configurationFile;
+
+    public ScriptManager(string scriptsDirectory, string? configurationFile = null)
     {
         _scriptsDirectory = scriptsDirectory;
         _metadataFilePath = Path.Combine(_scriptsDirectory, "_scripts.json");
@@ -36,7 +38,8 @@ public partial class ScriptManager : IScriptManager
             Directory.CreateDirectory(_scriptsDirectory);
         }
 
-        _transaction = new ScriptFileTransaction(_scriptsDirectory);
+        _configurationFile = configurationFile;
+        _transaction = new ScriptFileTransaction(_scriptsDirectory, configurationFile);
         _transaction.Recover();
         LoadMetadata();
     }
@@ -149,7 +152,22 @@ public partial class ScriptManager : IScriptManager
         else next.Add(script);
 
         var files = new Dictionary<string, byte[]?>();
-        if (delete) files[script.FilePath] = null;
+        if (delete)
+        {
+            files[script.FilePath] = null;
+            if (_configurationFile != null && File.Exists(_configurationFile))
+            {
+                var config = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(_configurationFile));
+                if (config?["scriptHookConfig"] is System.Text.Json.Nodes.JsonObject bindings)
+                {
+                    foreach (var key in bindings.Where(p => p.Value?.ToString() == script.Id).Select(p => p.Key).ToList())
+                    {
+                        bindings[key] = null;
+                        files["_hookConfig"] = JsonSerializer.SerializeToUtf8Bytes(config, JsonOptions);
+                    }
+                }
+            }
+        }
         else if (content != null) files[script.FilePath] = System.Text.Encoding.UTF8.GetBytes(content);
         files["_scripts.json"] = JsonSerializer.SerializeToUtf8Bytes(next, JsonOptions);
         if (additional != null)
