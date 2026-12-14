@@ -26,7 +26,7 @@ public partial class ScriptEditorView : UserControl
     private CompletionWindow? _completionWindow;
 
     /// <summary>
-    /// 匹配 FCom.parse/build/getProtocolFields 调用中协议名参数位置的正则
+    /// 匹配 FCom.parse/build/getProtocolFields 调用中命令格式名参数位置的正则
     /// 例如: FCom.parse("  或 FCom.build("  或 FCom.getProtocolFields("
     /// </summary>
     private static readonly Regex s_protocolNameContextRegex = new(
@@ -74,7 +74,7 @@ public partial class ScriptEditorView : UserControl
         CodeEditor.TextArea.TextEntering += OnTextEntering;
         CodeEditor.TextArea.TextEntered += OnTextEntered;
 
-        // 设置协议引用静态检查（红色下划线标记不存在的协议）
+        // 设置命令格式引用静态检查（红色下划线标记不存在的命令格式）
         if (_protocolParserService != null)
         {
             CodeEditor.TextArea.TextView.LineTransformers.Add(
@@ -126,7 +126,7 @@ public partial class ScriptEditorView : UserControl
             }
         }
 
-        // 输入引号时检查是否在协议名参数位置
+        // 输入引号时检查是否在命令格式名参数位置
         if (e.Text == "\"" && _protocolParserService != null)
         {
             if (TryShowProtocolNameCompletion())
@@ -138,7 +138,7 @@ public partial class ScriptEditorView : UserControl
         // 输入字母时显示关键字补全
         if (char.IsLetter(e.Text[0]))
         {
-            // 先检查是否在协议名字符串中输入（继续补全）
+            // 先检查是否在命令格式名字符串中输入（继续补全）
             if (_protocolParserService != null && TryShowProtocolNameCompletion())
                 return;
 
@@ -235,8 +235,8 @@ public partial class ScriptEditorView : UserControl
     }
 
     /// <summary>
-    /// 尝试检测光标是否在 FCom.parse/build/getProtocolFields 的协议名参数位置，
-    /// 如果是则显示协议名称补全
+    /// 尝试检测光标是否在 FCom.parse/build/getProtocolFields 的命令格式名参数位置，
+    /// 如果是则显示命令格式名称补全
     /// </summary>
     private bool TryShowProtocolNameCompletion()
     {
@@ -256,7 +256,7 @@ public partial class ScriptEditorView : UserControl
     }
 
     /// <summary>
-    /// 显示协议名称补全列表
+    /// 显示命令格式名称补全列表
     /// </summary>
     private void ShowProtocolNameCompletion(string typedPrefix)
     {
@@ -344,7 +344,7 @@ public partial class ScriptEditorView : UserControl
             return true;
         }
 
-        // 检查 .fields["fieldPrefix 模式 - 需要从上下文推断协议名
+        // 检查 .fields["fieldPrefix 模式 - 需要从上下文推断命令格式名
         var fieldsMatch = s_fieldsAccessRegex.Match(lineText);
         if (fieldsMatch.Success)
         {
@@ -361,7 +361,7 @@ public partial class ScriptEditorView : UserControl
     }
 
     /// <summary>
-    /// 从当前文档上下文中查找最近使用的协议名（向上搜索 FCom.parse/build 调用）
+    /// 从当前文档上下文中查找最近使用的命令格式名（向上搜索 FCom.parse/build 调用）
     /// </summary>
     private string? FindProtocolNameInContext()
     {
@@ -369,7 +369,7 @@ public partial class ScriptEditorView : UserControl
         var line = CodeEditor.Document.GetLineByOffset(offset);
         var searchRegex = new Regex(@"FCom\.(parse|build)\(\s*""([^""]+)""", RegexOptions.Compiled);
 
-        // 从当前行向上搜索最近的协议引用（最多查找 20 行）
+        // 从当前行向上搜索最近的命令格式引用（最多查找 20 行）
         for (int i = 0; i < 20 && line != null; i++)
         {
             var lineText = CodeEditor.Document.GetText(line.Offset, line.Length);
@@ -385,7 +385,7 @@ public partial class ScriptEditorView : UserControl
     }
 
     /// <summary>
-    /// 显示协议字段名补全列表
+    /// 显示命令格式字段名补全列表
     /// </summary>
     private void ShowProtocolFieldCompletion(string protocolName, string typedPrefix)
     {

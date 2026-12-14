@@ -12,7 +12,7 @@ using FlexComDotnet.Core.Features.Serial.Services;
 namespace FlexComDotnet.Core.Features.Protocol.ViewModels;
 
 /// <summary>
-/// 协议解析器 ViewModel
+/// 命令格式管理 ViewModel
 /// </summary>
 public partial class ProtocolParserViewModel : ObservableObject
 {
@@ -76,13 +76,13 @@ public partial class ProtocolParserViewModel : ObservableObject
     private string _buildStatusMessage = string.Empty;
 
     /// <summary>
-    /// 帧组合测试 - 使用的协议名称
+    /// 帧组合测试 - 使用的命令格式名称
     /// </summary>
     [ObservableProperty]
     private FrameDefinition? _buildSelectedDefinition;
 
     /// <summary>
-    /// 编辑前的协议定义快照（用于脏状态检测）
+    /// 编辑前的命令格式快照（用于脏状态检测）
     /// </summary>
     private string? _editingSnapshot;
 
@@ -93,13 +93,13 @@ public partial class ProtocolParserViewModel : ObservableObject
     private bool _isDirty;
 
     /// <summary>
-    /// 协议保存拦截事件 - 当协议被脚本引用时触发
+    /// 命令格式保存拦截事件 - 当命令格式被脚本引用时触发
     /// UI层应弹出确认对话框，返回用户选择的操作
     /// </summary>
     public event Func<string, List<string>, Task<ProtocolSaveAction>>? SaveInterceptRequested;
 
     /// <summary>
-    /// 协议删除拦截事件 - 当协议被脚本引用时触发
+    /// 命令格式删除拦截事件 - 当命令格式被脚本引用时触发
     /// UI层应弹出确认对话框，返回用户是否确认删除
     /// </summary>
     public event Func<string, List<string>, Task<bool>>? DeleteInterceptRequested;
@@ -128,6 +128,16 @@ public partial class ProtocolParserViewModel : ObservableObject
         _configService.Save(config);
     }
 
+    private string GetNewFormatName(string baseName)
+    {
+        var name = baseName;
+        for (var suffix = 2; _parserService.GetParser(name) != null; suffix++)
+        {
+            name = $"{baseName} {suffix}";
+        }
+        return name;
+    }
+
     [RelayCommand]
     private void NewDefinition()
     {
@@ -139,8 +149,7 @@ public partial class ProtocolParserViewModel : ObservableObject
 
         EditingDefinition = new FrameDefinition
         {
-            Name = "新协议",
-            Description = "协议描述",
+            Name = GetNewFormatName("新命令格式"),
             ProtocolType = ProtocolType.Generic,
             MinFrameLength = 1
         };
@@ -151,7 +160,7 @@ public partial class ProtocolParserViewModel : ObservableObject
         OnPropertyChanged(nameof(IsGenericProtocol));
         OnPropertyChanged(nameof(IsDlt645Protocol));
         OnPropertyChanged(nameof(IsModbusRtuProtocol));
-        StatusMessage = "正在创建新协议定义...";
+        StatusMessage = "正在新建命令格式";
     }
 
     [RelayCommand]
@@ -165,8 +174,7 @@ public partial class ProtocolParserViewModel : ObservableObject
 
         EditingDefinition = new FrameDefinition
         {
-            Name = "DL/T 645-2007",
-            Description = "电表通信协议",
+            Name = GetNewFormatName("DL/T 645-2007 命令格式"),
             ProtocolType = ProtocolType.Dlt645,
             Header = "68",
             Trailer = "16",
@@ -180,7 +188,7 @@ public partial class ProtocolParserViewModel : ObservableObject
         OnPropertyChanged(nameof(IsGenericProtocol));
         OnPropertyChanged(nameof(IsDlt645Protocol));
         OnPropertyChanged(nameof(IsModbusRtuProtocol));
-        StatusMessage = "正在创建 DL/T 645-2007 协议定义...";
+        StatusMessage = "正在新建 DL/T 645-2007 命令格式";
     }
 
     [RelayCommand]
@@ -194,8 +202,7 @@ public partial class ProtocolParserViewModel : ObservableObject
 
         EditingDefinition = new FrameDefinition
         {
-            Name = "Modbus-RTU",
-            Description = "Modbus-RTU 协议指令",
+            Name = GetNewFormatName("Modbus-RTU 命令格式"),
             ProtocolType = ProtocolType.ModbusRtu,
             MinFrameLength = 5,
             MaxFrameLength = 256,
@@ -214,7 +221,7 @@ public partial class ProtocolParserViewModel : ObservableObject
         OnPropertyChanged(nameof(IsGenericProtocol));
         OnPropertyChanged(nameof(IsDlt645Protocol));
         OnPropertyChanged(nameof(IsModbusRtuProtocol));
-        StatusMessage = "正在创建 Modbus-RTU 协议定义...";
+        StatusMessage = "正在新建 Modbus-RTU 命令格式";
     }
 
     [RelayCommand]
@@ -242,7 +249,7 @@ public partial class ProtocolParserViewModel : ObservableObject
     }
 
     /// <summary>
-    /// 双击协议列表项进入编辑状态
+    /// 双击命令格式列表项进入编辑状态
     /// </summary>
     [RelayCommand]
     private void DoubleClickDefinition()
@@ -304,11 +311,11 @@ public partial class ProtocolParserViewModel : ObservableObject
     {
         if (string.IsNullOrWhiteSpace(EditingDefinition.Name))
         {
-            StatusMessage = "协议名称不能为空";
+            StatusMessage = "命令格式名称不能为空";
             return;
         }
 
-        // 依赖检查：检查是否有脚本引用了此协议
+        // 依赖检查：检查是否有脚本引用了此命令格式
         var referencingScripts = FindScriptsReferencingProtocol(EditingDefinition.Name);
         if (referencingScripts.Count > 0 && SaveInterceptRequested != null)
         {
@@ -320,7 +327,7 @@ public partial class ProtocolParserViewModel : ObservableObject
             }
             if (action == ProtocolSaveAction.CloneAsNew)
             {
-                // 克隆模式：另存为新协议，原协议不变
+                // 克隆模式：另存为新命令格式，原命令格式不变
                 EditingDefinition.Name = EditingDefinition.Name + " (副本)";
                 EditingDefinition.CreatedAt = DateTime.Now;
             }
@@ -363,7 +370,7 @@ public partial class ProtocolParserViewModel : ObservableObject
 
         var name = SelectedDefinition.Name;
 
-        // 依赖检查：检查是否有脚本引用了此协议
+        // 依赖检查：检查是否有脚本引用了此命令格式
         var referencingScripts = FindScriptsReferencingProtocol(name);
         if (referencingScripts.Count > 0 && DeleteInterceptRequested != null)
         {
@@ -617,7 +624,7 @@ public partial class ProtocolParserViewModel : ObservableObject
     {
         if (BuildSelectedDefinition == null)
         {
-            BuildStatusMessage = "请先选择协议";
+            BuildStatusMessage = "请先选择命令格式";
             return;
         }
 
@@ -626,7 +633,7 @@ public partial class ProtocolParserViewModel : ObservableObject
             var parser = _parserService.GetParser(BuildSelectedDefinition.Name);
             if (parser == null)
             {
-                BuildStatusMessage = "未找到对应的解析器";
+                BuildStatusMessage = "未找到对应的命令格式";
                 return;
             }
 
@@ -653,7 +660,7 @@ public partial class ProtocolParserViewModel : ObservableObject
     }
 
     /// <summary>
-    /// 刷新帧组合输入字段（当选择协议变化时）
+    /// 刷新帧组合输入字段（当所选命令格式变化时）
     /// </summary>
     [RelayCommand]
     private void RefreshBuildInputs()
@@ -748,7 +755,7 @@ public partial class ProtocolParserViewModel : ObservableObject
     }
 
     /// <summary>
-    /// 查找引用了指定协议的脚本列表
+    /// 查找引用了指定命令格式的脚本列表
     /// </summary>
     private List<string> FindScriptsReferencingProtocol(string protocolName)
     {

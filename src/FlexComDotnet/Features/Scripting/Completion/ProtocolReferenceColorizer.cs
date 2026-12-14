@@ -8,7 +8,7 @@ using ICSharpCode.AvalonEdit.Rendering;
 namespace FlexComDotnet.Features.Scripting.Completion;
 
 /// <summary>
-/// 协议引用静态检查着色器 - 对脚本中引用了不存在协议的位置标红色下划线
+/// 命令格式引用静态检查着色器 - 对脚本中引用了不存在命令格式的位置标红色下划线
 /// </summary>
 public partial class ProtocolReferenceColorizer : DocumentColorizingTransformer
 {
@@ -16,7 +16,7 @@ public partial class ProtocolReferenceColorizer : DocumentColorizingTransformer
 
     /// <summary>
     /// 匹配 FCom.parse/build/getProtocolFields 中的第一个字符串参数
-    /// 捕获组 1: 引号内的协议名
+    /// 捕获组 1: 引号内的命令格式名
     /// 捕获组位置: 用于精确着色引号内的文本
     /// </summary>
     [GeneratedRegex(@"FCom\.(parse|build|getProtocolFields)\(\s*""([^""]*?)""")]
@@ -41,11 +41,11 @@ public partial class ProtocolReferenceColorizer : DocumentColorizingTransformer
 
             if (string.IsNullOrEmpty(protocolName)) continue;
 
-            // 检查协议是否存在
+            // 检查命令格式是否存在
             var parser = _protocolParserService.GetParser(protocolName);
             if (parser != null) continue;
 
-            // 协议不存在 → 标红色下划线
+            // 命令格式不存在 → 标红色下划线
             var startOffset = line.Offset + protocolNameGroup.Index;
             var endOffset = startOffset + protocolNameGroup.Length;
 

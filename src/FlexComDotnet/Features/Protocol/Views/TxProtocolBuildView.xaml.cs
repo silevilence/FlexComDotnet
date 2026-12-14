@@ -10,7 +10,7 @@ using FlexComDotnet.Core.Features.Serial.ViewModels;
 namespace FlexComDotnet.Features.Protocol.Views;
 
 /// <summary>
-/// 发送区协议组帧浮窗
+/// 发送组帧视图
 /// </summary>
 public partial class TxProtocolBuildView : UserControl
 {
@@ -117,14 +117,14 @@ public partial class TxProtocolBuildView : UserControl
     {
         if (ProtocolComboBox.SelectedItem is not FrameDefinition definition)
         {
-            StatusText.Text = "请先选择协议";
+            StatusText.Text = "请先选择命令格式";
             return;
         }
 
         var parser = _parserService.GetParser(definition.Name);
         if (parser == null)
         {
-            StatusText.Text = "未找到对应的解析器";
+            StatusText.Text = "未找到对应的命令格式";
             return;
         }
 

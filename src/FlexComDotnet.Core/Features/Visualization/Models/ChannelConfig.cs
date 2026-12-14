@@ -14,7 +14,7 @@ public class ChannelConfig
     public string Id { get; set; } = string.Empty;
 
     /// <summary>
-    /// 绑定的协议字段名称
+    /// 绑定的命令格式字段名称
     /// </summary>
     [JsonPropertyName("fieldName")]
     public string FieldName { get; set; } = string.Empty;

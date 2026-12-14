@@ -8,7 +8,7 @@ using FlexComDotnet.Core.Features.Protocol.ViewModels;
 namespace FlexComDotnet.Features.Protocol.Views;
 
 /// <summary>
-/// 协议定义编辑器窗口
+/// 命令格式编辑器
 /// </summary>
 public partial class ProtocolDefinitionView : UserControl
 {
@@ -19,7 +19,7 @@ public partial class ProtocolDefinitionView : UserControl
         InitializeComponent();
         DataContext = viewModel;
         _confirmClose = confirmClose ?? (() => MessageBox.Show(Window.GetWindow(this),
-            "协议尚未保存。是否保存后关闭？", "保存协议", MessageBoxButton.YesNoCancel, MessageBoxImage.Question));
+            "命令格式尚未保存。是否保存后关闭？", "保存命令格式", MessageBoxButton.YesNoCancel, MessageBoxImage.Question));
 
         // 注册依赖拦截事件
         viewModel.SaveInterceptRequested += OnSaveInterceptRequested;

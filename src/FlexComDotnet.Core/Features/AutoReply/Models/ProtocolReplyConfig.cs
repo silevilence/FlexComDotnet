@@ -1,7 +1,7 @@
 namespace FlexComDotnet.Core.Features.AutoReply.Models;
 
 /// <summary>
-/// 协议回复配置
+/// 按命令格式回复配置
 /// </summary>
 public class ProtocolReplyConfig
 {
@@ -17,7 +17,7 @@ public class ProtocolReplyConfig
 }
 
 /// <summary>
-/// 协议回复配置方案
+/// 按命令格式回复配置方案
 /// </summary>
 public class ProtocolReplyScheme
 {
@@ -37,7 +37,7 @@ public class ProtocolReplyScheme
     public string Description { get; set; } = string.Empty;
 
     /// <summary>
-    /// 关联的协议名称
+    /// 关联的命令格式名称
     /// </summary>
     public string ProtocolName { get; set; } = string.Empty;
 

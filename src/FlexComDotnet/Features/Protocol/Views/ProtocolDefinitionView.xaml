@@ -97,7 +97,7 @@
             <ColumnDefinition Width="320"/>
         </Grid.ColumnDefinitions>
         
-        <!-- 左侧: 协议列表 -->
+        <!-- 左侧: 命令格式列表 -->
         <Border Style="{StaticResource SectionBorder}" Grid.Column="0" Margin="0,0,8,0">
             <Grid>
                 <Grid.RowDefinitions>
@@ -105,7 +105,12 @@
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
                 
-                <TextBlock Text="协议列表" Style="{StaticResource SectionTitle}"/>
+                <StackPanel>
+                    <TextBlock Text="命令格式列表" Style="{StaticResource SectionTitle}"/>
+                    <TextBlock Text="右键新建命令格式，选择所属协议。同一协议下，可按数据标识或寄存器分别定义格式。"
+                               TextWrapping="Wrap" FontSize="12" Margin="0,0,0,8"
+                               Foreground="{DynamicResource TextSecondaryBrush}"/>
+                </StackPanel>
                 
                 <ListBox Grid.Row="1" 
                          ItemsSource="{Binding Definitions}"
@@ -116,7 +121,7 @@
                          ContextMenuOpening="ListBox_ContextMenuOpening">
                     <ListBox.ContextMenu>
                         <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
-                            <MenuItem Header="新建">
+                            <MenuItem Header="新建命令格式">
                                 <MenuItem Header="通用协议" Command="{Binding NewDefinitionCommand}"/>
                                 <MenuItem Header="DL/T 645-2007" Command="{Binding NewDlt645DefinitionCommand}"/>
                                 <MenuItem Header="Modbus-RTU" Command="{Binding NewModbusRtuDefinitionCommand}"/>
@@ -130,15 +135,11 @@
                     <ListBox.ItemTemplate>
                         <DataTemplate>
                             <StackPanel Margin="4">
-                                <StackPanel Orientation="Horizontal">
-                                    <emoji:TextBlock Text="{Binding Name}" 
-                                               FontWeight="Medium"
-                                               Foreground="{DynamicResource TextPrimaryBrush}"/>
-                                    <TextBlock Text="{Binding ProtocolType, Converter={StaticResource ProtocolTypeDisplayConverter}, StringFormat=' [{0}]'}" 
-                                               FontSize="11"
-                                               Foreground="{DynamicResource AccentBrush}"
-                                               Margin="4,0,0,0"/>
-                                </StackPanel>
+                                <emoji:TextBlock Text="{Binding Name}"
+                                                 FontWeight="Medium"
+                                                 Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                <TextBlock Text="{Binding ProtocolType, Converter={StaticResource ProtocolTypeDisplayConverter}, StringFormat='所属协议：{0}'}"
+                                           FontSize="11" Foreground="{DynamicResource AccentBrush}"/>
                                 <TextBlock Text="{Binding Description}" 
                                            FontSize="11"
                                            Foreground="{DynamicResource TextMutedBrush}"/>
@@ -155,11 +156,11 @@
                 <!-- 基本信息 -->
                 <Border Style="{StaticResource SectionBorder}">
                     <StackPanel>
-                        <TextBlock Text="基本信息" Style="{StaticResource SectionTitle}"/>
+                        <TextBlock Text="命令格式" Style="{StaticResource SectionTitle}"/>
                         
                         <Grid>
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="80"/>
+                                <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
                             <Grid.RowDefinitions>
@@ -167,28 +168,32 @@
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
-                            
-                            <TextBlock Text="名称" Style="{StaticResource FieldLabel}"/>
-                        <emojiControls:EmojiTextBox Grid.Column="1" Text="{Binding EditingDefinition.Name, UpdateSourceTrigger=PropertyChanged}"
-                                 Foreground="{DynamicResource TextPrimaryBrush}"
-                                 Margin="0,0,0,8"/>
+
+                            <TextBlock Text="所属协议" Style="{StaticResource FieldLabel}" Margin="0,0,8,8"/>
+                            <TextBlock Grid.Column="1" Margin="0,0,0,8"
+                                       Text="{Binding EditingDefinition.ProtocolType, Converter={StaticResource ProtocolTypeDisplayConverter}}"/>
+                            <TextBlock Grid.Row="1" Text="命令格式名称" Style="{StaticResource FieldLabel}"/>
+                            <emojiControls:EmojiTextBox Grid.Row="1" Grid.Column="1" Text="{Binding EditingDefinition.Name, UpdateSourceTrigger=PropertyChanged}"
+                                                        Foreground="{DynamicResource TextPrimaryBrush}"
+                                                        Margin="0,0,0,8"/>
                         
-                        <TextBlock Grid.Row="1" Text="描述" Style="{StaticResource FieldLabel}"/>
-                        <emojiControls:EmojiTextBox Grid.Row="1" Grid.Column="1" Text="{Binding EditingDefinition.Description, UpdateSourceTrigger=PropertyChanged}"
-                                 Foreground="{DynamicResource TextPrimaryBrush}"
-                                 Margin="0,0,0,8"/>
-                            <TextBlock Grid.Row="2" Text="帧头 (Hex)" Style="{StaticResource FieldLabel}"
+                            <TextBlock Grid.Row="2" Text="描述" Style="{StaticResource FieldLabel}"/>
+                            <emojiControls:EmojiTextBox Grid.Row="2" Grid.Column="1" Text="{Binding EditingDefinition.Description, UpdateSourceTrigger=PropertyChanged}"
+                                                        Foreground="{DynamicResource TextPrimaryBrush}"
+                                                        Margin="0,0,0,8"/>
+                            <TextBlock Grid.Row="3" Text="帧头 (Hex)" Style="{StaticResource FieldLabel}"
                                        Visibility="{Binding IsGenericProtocol, Converter={StaticResource BoolToVisibilityConverter}}"/>
-                            <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding EditingDefinition.Header, UpdateSourceTrigger=PropertyChanged}"
+                            <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding EditingDefinition.Header, UpdateSourceTrigger=PropertyChanged}"
                                      pu:TextBoxHelper.CornerRadius="4" 
                                      pu:TextBoxHelper.Watermark="如: AA BB"
                                      Margin="0,0,0,8"
                                      Visibility="{Binding IsGenericProtocol, Converter={StaticResource BoolToVisibilityConverter}}"/>
                             
-                            <TextBlock Grid.Row="3" Text="帧尾 (Hex)" Style="{StaticResource FieldLabel}"
+                            <TextBlock Grid.Row="4" Text="帧尾 (Hex)" Style="{StaticResource FieldLabel}"
                                        Visibility="{Binding IsGenericProtocol, Converter={StaticResource BoolToVisibilityConverter}}"/>
-                            <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding EditingDefinition.Trailer, UpdateSourceTrigger=PropertyChanged}"
+                            <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding EditingDefinition.Trailer, UpdateSourceTrigger=PropertyChanged}"
                                      pu:TextBoxHelper.CornerRadius="4"
                                      pu:TextBoxHelper.Watermark="如: FF"
                                      Visibility="{Binding IsGenericProtocol, Converter={StaticResource BoolToVisibilityConverter}}"/>
@@ -243,6 +248,7 @@
                     <StackPanel>
                         <TextBlock Text="DL/T 645-2007 协议说明" Style="{StaticResource SectionTitle}"/>
                         <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12">
+                            <Run Text="• 命令格式名称示例：读取 A 相电压（02010100）"/><LineBreak/>
                             <Run Text="• 帧格式: 68 + 地址(6B) + 68 + 控制码 + 长度 + 数据域 + 校验 + 16"/><LineBreak/>
                             <Run Text="• 地址: 小端序BCD码，自动解析为12位表号"/><LineBreak/>
                             <Run Text="• 数据域: 自动执行 -33H 还原"/><LineBreak/>
@@ -258,6 +264,7 @@
                     <StackPanel>
                         <TextBlock Text="Modbus-RTU 协议说明" Style="{StaticResource SectionTitle}"/>
                         <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12">
+                            <Run Text="• 命令格式名称示例：读取温度（保持寄存器 0）"/><LineBreak/>
                             <Run Text="• 帧格式: 从站地址(1B) + 功能码(1B) + 数据域 + CRC(2B)"/><LineBreak/>
                             <Run Text="• 从站地址: 1-247，0为广播地址"/><LineBreak/>
                             <Run Text="• 功能码: 03(读保持寄存器)、04(读输入寄存器)、06(写单寄存器)、10(写多寄存器)"/><LineBreak/>
@@ -658,13 +665,13 @@
                         </ItemsControl>
                     </Border>
                     
-                    <TextBlock Text="{Binding StatusMessage}"
+                    <TextBlock Text="{Binding StatusMessage}" TextWrapping="Wrap"
                                Foreground="{DynamicResource TextSecondaryBrush}"
                                FontSize="11"/>
                 </StackPanel>
             </Border>
             
-            <!-- 测试数据帧组合 -->
+            <!-- 测试组帧 -->
             <Border
                     Background="{DynamicResource CardBrush}"
                     BorderBrush="{DynamicResource BorderBrush}"
@@ -673,10 +680,10 @@
                     Padding="12"
                     Margin="0,8,0,0">
                 <StackPanel>
-                    <TextBlock Text="测试数据帧组合" Style="{StaticResource SectionTitle}"/>
+                    <TextBlock Text="测试组帧" Style="{StaticResource SectionTitle}"/>
                     
-                    <!-- 协议选择 -->
-                    <TextBlock Text="协议" Style="{StaticResource FieldLabel}" Margin="0,0,0,4"/>
+                    <!-- 命令格式选择 -->
+                    <TextBlock Text="命令格式" Style="{StaticResource FieldLabel}" Margin="0,0,0,4"/>
                     <ComboBox ItemsSource="{Binding Definitions}"
                               SelectedItem="{Binding BuildSelectedDefinition}"
                               DisplayMemberPath="Name"

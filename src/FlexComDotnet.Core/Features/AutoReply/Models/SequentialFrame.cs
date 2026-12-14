@@ -41,12 +41,12 @@ public class SequentialFrame
     public string Description { get; set; } = string.Empty;
 
     /// <summary>
-    /// 响应构建模式（纯文本 / 协议组帧）
+    /// 响应构建模式（纯文本 / 按命令格式组帧）
     /// </summary>
     public ResponseBuildMode ResponseMode { get; set; } = ResponseBuildMode.PlainText;
 
     /// <summary>
-    /// 协议组帧配置（ResponseMode == ProtocolBuild 时有效）
+    /// 按命令格式组帧配置（ResponseMode == ProtocolBuild 时有效）
     /// </summary>
     public ProtocolResponseConfig ProtocolResponse { get; set; } = new();
 }

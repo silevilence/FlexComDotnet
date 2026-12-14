@@ -11,7 +11,7 @@ public class ParsedFrame
     public byte[] RawData { get; set; } = [];
 
     /// <summary>
-    /// 使用的协议定义名称
+    /// 解析时使用的命令格式名称
     /// </summary>
     public string ProtocolName { get; set; } = string.Empty;
 

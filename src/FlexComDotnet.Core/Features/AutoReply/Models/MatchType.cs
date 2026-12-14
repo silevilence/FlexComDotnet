@@ -26,7 +26,7 @@ public enum MatchType
     AsciiExact = 3,
 
     /// <summary>
-    /// 基于协议结构的触发条件（解析成功/失败作为判定）
+    /// 按命令格式匹配的触发条件（解析成功/失败作为判定）
     /// </summary>
     ProtocolParse = 4
 }
@@ -42,7 +42,7 @@ public enum ResponseBuildMode
     PlainText = 0,
 
     /// <summary>
-    /// 协议动态组帧
+    /// 按命令格式组帧
     /// </summary>
     ProtocolBuild = 1
 }
@@ -108,12 +108,12 @@ public partial class FieldAssertion : CommunityToolkit.Mvvm.ComponentModel.Obser
 }
 
 /// <summary>
-/// 协议响应配置（用于匹配/顺序规则的协议组帧响应）
+/// 按命令格式组帧的响应配置（用于匹配和顺序规则）
 /// </summary>
 public class ProtocolResponseConfig
 {
     /// <summary>
-    /// 响应协议名称
+    /// 响应使用的命令格式名称
     /// </summary>
     public string ProtocolName { get; set; } = string.Empty;
 

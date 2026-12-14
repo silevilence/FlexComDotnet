@@ -42,7 +42,7 @@ public class AppConfig
     public ConnectionConfig ConnectionConfig { get; set; } = new();
 
     /// <summary>
-    /// 协议定义列表
+    /// 命令格式列表
     /// </summary>
     public List<FrameDefinition> ProtocolDefinitions { get; set; } = [];
 

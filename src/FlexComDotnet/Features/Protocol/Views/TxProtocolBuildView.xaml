@@ -18,14 +18,14 @@
       <RowDefinition Height="Auto"/>
     </Grid.RowDefinitions>
 
-    <!-- 协议选择 -->
+    <!-- 命令格式选择 -->
     <Grid Grid.Row="0" Margin="0,0,0,8">
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="Auto"/>
         <ColumnDefinition Width="*"/>
         <ColumnDefinition Width="Auto"/>
       </Grid.ColumnDefinitions>
-      <TextBlock Grid.Column="0" Text="协议:" 
+      <TextBlock Grid.Column="0" Text="命令格式:"
                  VerticalAlignment="Center" Margin="0,0,8,0"
                  Foreground="{DynamicResource TextPrimaryBrush}"/>
       <ComboBox x:Name="ProtocolComboBox" Grid.Column="1"
@@ -42,7 +42,7 @@
               BorderBrush="{DynamicResource BorderBrush}"
               pu:ButtonHelper.CornerRadius="4"
               Padding="12,4" Cursor="Hand"
-              ToolTip="将当前发送区内容用选中协议反向解析"/>
+              ToolTip="按所选命令格式反向解析发送区内容"/>
     </Grid>
 
     <!-- 字段输入区域 -->

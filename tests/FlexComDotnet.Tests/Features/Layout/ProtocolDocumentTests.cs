@@ -39,6 +39,21 @@ public class ProtocolDocumentTests
     });
 
     [Fact]
+    public void Editor_ShouldShowProtocolSeparatelyFromCommandFormatName() => DockWorkspaceTests.RunSta(() =>
+    {
+        var vm = new ProtocolParserViewModel(new ProtocolParserService(new ChecksumService()), Mock.Of<IConfigurationService>());
+        var view = new ProtocolDefinitionView(vm);
+        vm.NewModbusRtuDefinitionCommand.Execute(null);
+        view.Measure(new Size(1100, 700));
+        view.Arrange(new Rect(0, 0, 1100, 700));
+        view.UpdateLayout();
+
+        FindElements<TextBlock>(view).Select(label => label.Text)
+            .Should().Contain(["命令格式列表", "所属协议", "Modbus-RTU", "命令格式名称"]);
+        view.Release();
+    });
+
+    [Fact]
     public void Editor_ShouldKeepActionsReachableInSmallDockPane() => DockWorkspaceTests.RunSta(() =>
     {
         var config = new Mock<IConfigurationService>();
@@ -69,9 +84,11 @@ public class ProtocolDocumentTests
         var workspace = new DockWorkspace();
         workspace.ResetLayout();
         workspace.OpenDocument("tx", "组帧", () => tx);
+        FindElements<Button>(tx).Single(b => Equals(b.Content, "组帧")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        ((TextBlock)tx.FindName("StatusText")).Text.Should().Be("请先选择命令格式");
         ((ComboBox)tx.FindName("ProtocolComboBox")).SelectedIndex = 0;
         tx.Measure(new Size(800, 600)); tx.Arrange(new Rect(0, 0, 800, 600)); tx.UpdateLayout();
-        FindButtons(tx).Single(b => Equals(b.Content, "组帧")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        FindElements<Button>(tx).Single(b => Equals(b.Content, "组帧")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         var result = ((TextBox)tx.FindName("BuildResultTextBox")).Text;
         result.Should().Be("AA 55");
         var rx = new RxProtocolParseView(parser, result);
@@ -80,19 +97,19 @@ public class ProtocolDocumentTests
         workspace.RestoreLayout(workspace.SaveLayout()).Should().BeTrue();
         ((TextBox)tx.FindName("BuildResultTextBox")).Text.Should().Be(result);
         ((TextBox)rx.FindName("HexInputTextBox")).Text.Should().Be(result);
-        FindButtons(tx).Single(b => Equals(b.Content, "追加回填")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        FindElements<Button>(tx).Single(b => Equals(b.Content, "追加回填")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         vm.IsHexSendMode.Should().BeTrue();
         vm.SendText.Should().Be("41 AA 55");
-        FindButtons(tx).Single(b => Equals(b.Content, "覆盖回填")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        FindElements<Button>(tx).Single(b => Equals(b.Content, "覆盖回填")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         vm.SendText.Should().Be(result);
         ((ComboBox)rx.FindName("ProtocolComboBox")).SelectedIndex = 0;
-        ((TextBlock)rx.FindName("StatusText")).Text.Should().Contain("解析成功");
+        ((TextBlock)rx.FindName("StatusText")).Text.Should().Contain("解析成功").And.Contain("命令格式：DockTest");
     });
 
-    private static IEnumerable<Button> FindButtons(DependencyObject root)
+    private static IEnumerable<T> FindElements<T>(DependencyObject root) where T : DependencyObject
     {
-        if (root is Button button) yield return button;
+        if (root is T element) yield return element;
         foreach (var child in LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>())
-            foreach (var item in FindButtons(child)) yield return item;
+            foreach (var item in FindElements<T>(child)) yield return item;
     }
 }

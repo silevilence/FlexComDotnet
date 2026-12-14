@@ -321,13 +321,14 @@ public class ScriptApiBridgeTests
     {
         var checksumService = new ChecksumService();
         var protocolService = new ProtocolParserService(checksumService);
-        protocolService.RegisterDefinition(new FrameDefinition { Name = "TestProto" });
+        protocolService.RegisterDefinition(new FrameDefinition { Name = "读取电压", ProtocolType = ProtocolType.Dlt645 });
+        protocolService.RegisterDefinition(new FrameDefinition { Name = "读取电流", ProtocolType = ProtocolType.Dlt645 });
 
         var bridge = new ScriptApiBridge(_mockSerialService.Object, _mockChecksumService.Object, protocolService);
 
         var result = bridge.GetProtocols();
 
-        result.Should().Contain("TestProto");
+        result.Should().BeEquivalentTo("读取电压", "读取电流");
     }
 
     [Fact]
@@ -386,7 +387,7 @@ public class ScriptApiBridgeTests
         var bridge = new ScriptApiBridge(_mockSerialService.Object, _mockChecksumService.Object, protocolService);
 
         var result = bridge.Parse("", "01 02");
-        result.Should().ContainKey("error");
+        result["error"].Should().Be("命令格式名称和帧数据均不能为空");
     }
 
     [Fact]

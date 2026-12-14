@@ -21,7 +21,7 @@ public enum ReplyMode
     Script = 2,
 
     /// <summary>
-    /// 协议回复模式 - 根据协议定义动态构建回复帧
+    /// 按命令格式回复，动态构建回复帧
     /// </summary>
     Protocol = 3
 }

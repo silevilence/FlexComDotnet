@@ -11,7 +11,7 @@ public partial class ProtocolSaveDependencyDialog : Window
     {
         InitializeComponent();
         var scriptList = string.Join("、", referencingScripts);
-        ReferenceInfo.Text = $"协议 \"{protocolName}\" 被以下脚本引用：{scriptList}";
+        ReferenceInfo.Text = $"命令格式 \"{protocolName}\" 被以下脚本引用：{scriptList}";
     }
 
     private void ForceSave_Click(object sender, RoutedEventArgs e)

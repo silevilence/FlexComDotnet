@@ -52,7 +52,7 @@ public class ProtocolParserService : IProtocolParserService
         ArgumentNullException.ThrowIfNull(definition);
 
         if (string.IsNullOrWhiteSpace(definition.Name))
-            throw new ArgumentException("协议名称不能为空", nameof(definition));
+            throw new ArgumentException("命令格式名称不能为空", nameof(definition));
 
         lock (_lock)
         {
@@ -116,7 +116,7 @@ public class ProtocolParserService : IProtocolParserService
             {
                 RawData = frame,
                 IsValid = false,
-                ErrorMessage = $"未找到解析器: {parserName}"
+                ErrorMessage = $"未找到命令格式：{parserName}"
             };
         }
 

@@ -449,7 +449,7 @@ public class VisualizationIntegrationTests
         vizService.FeedRawData(data);
 
         // Assert: ViewModel 应更新状态消息为警告
-        viewModel.StatusMessage.Should().Contain("帧提取失败");
+        viewModel.StatusMessage.Should().Contain("帧提取失败").And.Contain("命令格式");
         viewModel.TotalDataPoints.Should().Be(0);
     }
 }

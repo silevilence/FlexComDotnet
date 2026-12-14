@@ -16,7 +16,7 @@
         <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
             <TextBlock Text="⚠" FontSize="24" Foreground="{DynamicResource WarningBrush}"
                        VerticalAlignment="Center" Margin="0,0,12,0"/>
-            <TextBlock Text="协议被脚本引用" FontSize="16" FontWeight="SemiBold"
+            <TextBlock Text="命令格式被脚本引用" FontSize="16" FontWeight="SemiBold"
                        Foreground="{DynamicResource TextPrimaryBrush}"
                        VerticalAlignment="Center"/>
         </StackPanel>
@@ -26,7 +26,7 @@
                    Foreground="{DynamicResource TextSecondaryBrush}"
                    TextWrapping="Wrap" Margin="0,0,0,8"/>
 
-        <TextBlock Text="修改此协议可能影响这些脚本的运行。请选择操作："
+        <TextBlock Text="修改此命令格式可能影响这些脚本的运行。请选择操作："
                    FontSize="12"
                    Foreground="{DynamicResource TextPrimaryBrush}"
                    TextWrapping="Wrap" Margin="0,0,0,16"/>
@@ -39,7 +39,7 @@
                 pu:ButtonHelper.CornerRadius="4"
                 Click="ForceSave_Click"/>
 
-        <Button Content="另存为新协议" Padding="12,8" Margin="0,0,0,8"
+        <Button Content="另存为新命令格式" Padding="12,8" Margin="0,0,0,8"
                 HorizontalAlignment="Stretch"
                 Background="{DynamicResource CardBrush}"
                 Foreground="{DynamicResource TextPrimaryBrush}"

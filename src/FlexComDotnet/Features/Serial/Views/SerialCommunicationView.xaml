@@ -228,7 +228,7 @@
                                 <MenuItem Header="复制" Click="CopyReceived_Click" InputGestureText="Ctrl+C"/>
                                 <MenuItem Header="全选" Click="SelectAllReceived_Click" InputGestureText="Ctrl+A"/>
                                 <Separator/>
-                                <MenuItem Header="协议解析" Click="ProtocolParse_Click" ToolTip="使用协议解析选中的数据帧"/>
+                                <MenuItem Header="按格式解析" Click="ProtocolParse_Click" ToolTip="按命令格式解析选中的数据帧"/>
                             </ContextMenu>
                         </ListBox.ContextMenu>
                         <ListBox.ItemContainerStyle>
@@ -305,11 +305,11 @@
                                           IsChecked="{Binding IsHexSendMode}"
                                           Style="{StaticResource SmallToggleStyle}"
                                           ToolTip="切换十六进制发送"/>
-                            <Button Content="协议组帧"
+                            <Button Content="按格式组帧"
                                     Click="ProtocolBuild_Click"
                                     Style="{StaticResource ActionButtonStyle}"
                                     Padding="8,4"
-                                    ToolTip="打开协议组帧窗口"/>
+                                    ToolTip="选择命令格式并填写字段，生成发送帧"/>
                             <Button Content="清空"
                                     Command="{Binding ClearSendCommand}"
                                     Style="{StaticResource ActionButtonStyle}"

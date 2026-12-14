@@ -69,7 +69,7 @@ public partial class ActivityBar : UserControl
     }
 
     /// <summary>
-    /// 协议解析器按钮点击事件
+    /// 命令格式管理按钮点击事件
     /// </summary>
     public event EventHandler? ProtocolParserClicked;
 

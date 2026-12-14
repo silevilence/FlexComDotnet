@@ -171,11 +171,11 @@ public class FComCompletionData : ICompletionData
         yield return new FComCompletionData("hexToBytes", "十六进制字符串转字节数组", "byte[]", "hexString: string");
         yield return new FComCompletionData("bytesToHex", "字节数组转十六进制字符串", "string", "data: byte[]");
 
-        // 协议 API
-        yield return new FComCompletionData("getProtocols", "获取所有已注册的协议名称列表", "string[]");
-        yield return new FComCompletionData("getProtocolFields", "获取指定协议的所有数据项定义", "table[]", "protocolName: string");
-        yield return new FComCompletionData("parse", "使用指定协议解析帧数据", "table", "protocolName: string, hexFrame: string");
-        yield return new FComCompletionData("build", "使用指定协议构建帧数据", "string", "protocolName: string, fieldValues: table");
+        // 命令格式 API
+        yield return new FComCompletionData("getProtocols", "列出所有已保存的命令格式名称", "string[]");
+        yield return new FComCompletionData("getProtocolFields", "获取指定命令格式的字段定义", "table[]", "protocolName: string");
+        yield return new FComCompletionData("parse", "按指定命令格式解析帧数据", "table", "protocolName: string, hexFrame: string");
+        yield return new FComCompletionData("build", "按指定命令格式构建帧数据", "string", "protocolName: string, fieldValues: table");
     }
 
     /// <summary>
@@ -224,32 +224,32 @@ public class FComCompletionData : ICompletionData
     }
 
     /// <summary>
-    /// 获取协议名称补全项（上下文感知，含协议描述）
+    /// 获取命令格式名称补全项（上下文感知，含命令格式描述）
     /// </summary>
     public static IEnumerable<FComCompletionData> GetProtocolNameCompletions(IEnumerable<(string Name, string Description)> protocols)
     {
         foreach (var (name, description) in protocols)
         {
-            var desc = string.IsNullOrEmpty(description) ? $"协议: {name}" : description;
-            yield return new FComCompletionData(name, desc, "protocol");
+            var desc = string.IsNullOrEmpty(description) ? $"命令格式: {name}" : description;
+            yield return new FComCompletionData(name, desc, "命令格式");
         }
     }
 
     /// <summary>
-    /// 获取 FCom.build 上下文中的协议名称补全项 - 选中后自动插入字段模板
+    /// 获取 FCom.build 上下文中的命令格式名称补全项 - 选中后自动插入字段模板
     /// </summary>
     public static IEnumerable<BuildTemplateCompletionData> GetBuildProtocolCompletions(
         IEnumerable<(string Name, string Description, IEnumerable<(string Name, string DefaultValue)> Fields)> protocols)
     {
         foreach (var (name, description, fields) in protocols)
         {
-            var desc = string.IsNullOrEmpty(description) ? $"协议: {name}" : description;
+            var desc = string.IsNullOrEmpty(description) ? $"命令格式: {name}" : description;
             yield return new BuildTemplateCompletionData(name, desc, fields.ToList());
         }
     }
 
     /// <summary>
-    /// 获取协议字段名补全项（上下文感知）
+    /// 获取命令格式字段名补全项（上下文感知）
     /// </summary>
     public static IEnumerable<FComCompletionData> GetProtocolFieldCompletions(IEnumerable<(string Name, string Description)> fields)
     {
@@ -261,21 +261,21 @@ public class FComCompletionData : ICompletionData
 }
 
 /// <summary>
-/// FCom.build 上下文中的协议名补全项 - 选中后自动插入字段模板代码
+/// FCom.build 上下文中的命令格式名补全项 - 选中后自动插入字段模板代码
 /// </summary>
 public class BuildTemplateCompletionData : FComCompletionData
 {
     private readonly List<(string Name, string DefaultValue)> _fields;
 
     public BuildTemplateCompletionData(string protocolName, string description, List<(string Name, string DefaultValue)> fields)
-        : base(protocolName, description, "protocol")
+        : base(protocolName, description, "命令格式")
     {
         _fields = fields;
     }
 
     public override void Complete(TextArea textArea, ISegment completionSegment, EventArgs insertionRequestEventArgs)
     {
-        // 插入协议名 + 字段模板（含默认值示例）
+        // 插入命令格式名 + 字段模板（含默认值示例）
         var fieldEntries = _fields.Select(f => $"[\"{f.Name}\"] = \"{f.DefaultValue}\"");
         var template = $"{Text}\", {{ {string.Join(", ", fieldEntries)} }}";
         textArea.Document.Replace(completionSegment, template);

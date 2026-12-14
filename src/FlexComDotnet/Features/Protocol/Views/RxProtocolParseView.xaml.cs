@@ -8,7 +8,7 @@ using FlexComDotnet.Core.Features.Serial.Helpers;
 namespace FlexComDotnet.Features.Protocol.Views;
 
 /// <summary>
-/// 接收区协议解析浮窗
+/// 接收帧解析视图
 /// </summary>
 public partial class RxProtocolParseView : UserControl
 {
@@ -19,7 +19,7 @@ public partial class RxProtocolParseView : UserControl
         InitializeComponent();
         _parserService = parserService;
 
-        // 加载协议列表
+        // 加载命令格式列表
         ProtocolComboBox.ItemsSource = _parserService.GetAllDefinitions();
 
         // 预填充 Hex 数据
@@ -31,7 +31,7 @@ public partial class RxProtocolParseView : UserControl
 
     private void ProtocolComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        // 协议变更后自动重新解析（如果有数据）
+        // 命令格式变更后自动重新解析（如果有数据）
         if (!string.IsNullOrWhiteSpace(HexInputTextBox.Text))
         {
             DoParse();
@@ -62,7 +62,7 @@ public partial class RxProtocolParseView : UserControl
         var result = _parserService.AutoParse(bytes);
         if (result != null && result.IsValid)
         {
-            // 找到匹配的协议，自动选中
+            // 找到匹配的命令格式，自动选中
             var definitions = _parserService.GetAllDefinitions();
             for (int i = 0; i < definitions.Count; i++)
             {
@@ -76,7 +76,7 @@ public partial class RxProtocolParseView : UserControl
         }
         else
         {
-            StatusText.Text = "自动检测失败：未找到匹配的协议";
+            StatusText.Text = "自动检测失败：未找到匹配的命令格式";
             FieldsDataGrid.ItemsSource = null;
             ChecksumStatusText.Text = string.Empty;
         }
@@ -125,7 +125,7 @@ public partial class RxProtocolParseView : UserControl
     {
         if (result.IsValid)
         {
-            StatusText.Text = $"解析成功 — 协议: {result.ProtocolName}，{result.Fields.Count} 个字段";
+            StatusText.Text = $"解析成功，命令格式：{result.ProtocolName}，{result.Fields.Count} 个字段";
             FieldsDataGrid.ItemsSource = result.Fields;
             UpdateValueColumnBinding();
             ChecksumStatusText.Text = result.ChecksumValid ? "✅ 校验通过" : "❌ 校验失败";

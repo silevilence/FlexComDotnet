@@ -22,7 +22,7 @@ public enum ProtocolType
 }
 
 /// <summary>
-/// 协议保存拦截操作 - 用户在依赖冲突时选择的动作
+/// 命令格式保存拦截操作 - 用户在依赖冲突时选择的动作
 /// </summary>
 public enum ProtocolSaveAction
 {
@@ -32,7 +32,7 @@ public enum ProtocolSaveAction
     ForceSave,
 
     /// <summary>
-    /// 另存为新协议（克隆模式）
+    /// 另存为新命令格式（克隆模式）
     /// </summary>
     CloneAsNew,
 

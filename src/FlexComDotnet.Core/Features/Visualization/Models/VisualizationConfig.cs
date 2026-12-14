@@ -20,7 +20,7 @@ public class VisualizationConfig
     public int MaxDataPoints { get; set; } = 1000;
 
     /// <summary>
-    /// 选中的协议解析器名称
+    /// 所选命令格式名称
     /// </summary>
     [JsonPropertyName("selectedParserName")]
     public string? SelectedParserName { get; set; }

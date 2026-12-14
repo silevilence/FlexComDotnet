@@ -6,15 +6,15 @@ using FlexComDotnet.Core.Features.Protocol.Services;
 namespace FlexComDotnet.Core.Features.AutoReply.Services.Handlers;
 
 /// <summary>
-/// 协议回复处理器 - 根据协议定义动态构建回复帧
+/// 按命令格式回复处理器 - 根据命令格式动态构建回复帧
 /// </summary>
 public class ProtocolReplyHandler : IReplyHandler
 {
     private readonly IProtocolParserService _parserService;
 
     public ReplyMode Mode => ReplyMode.Protocol;
-    public string DisplayName => "协议回复";
-    public string Description => "根据协议定义和配置参数动态构建回复帧";
+    public string DisplayName => "按命令格式回复";
+    public string Description => "根据命令格式和配置参数动态构建回复帧";
 
     public ProtocolReplyHandler(IProtocolParserService parserService)
     {
@@ -53,7 +53,7 @@ public class ProtocolReplyHandler : IReplyHandler
 
             var fieldValues = EvaluateFieldValues(protocolConfig.FieldValues, parsedReceived);
             var frameData = parser.BuildFrame(fieldValues);
-            return ReplyResult.Reply(frameData, $"协议回复: {rule.Name}");
+            return ReplyResult.Reply(frameData, $"按命令格式回复: {rule.Name}");
         }
         catch
         {

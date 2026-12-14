@@ -246,15 +246,40 @@ public class ProtocolParserViewModelTests
 
     #region 基础操作测试
 
-    [Fact]
-    public void CreateNew_ShouldEnterEditingMode()
+    [Theory]
+    [InlineData(ProtocolType.Generic, "新命令格式")]
+    [InlineData(ProtocolType.Dlt645, "DL/T 645-2007 命令格式")]
+    [InlineData(ProtocolType.ModbusRtu, "Modbus-RTU 命令格式")]
+    public void CreateNew_ShouldDistinguishCommandFormatNameFromProtocol(ProtocolType protocol, string formatName)
     {
         var vm = CreateViewModel();
+        var create = protocol switch
+        {
+            ProtocolType.Dlt645 => vm.NewDlt645DefinitionCommand,
+            ProtocolType.ModbusRtu => vm.NewModbusRtuDefinitionCommand,
+            _ => vm.NewDefinitionCommand
+        };
 
-        vm.NewDefinitionCommand.Execute(null);
+        create.Execute(null);
 
         vm.IsEditing.Should().BeTrue();
-        vm.EditingDefinition.Should().NotBeNull();
+        vm.EditingDefinition.ProtocolType.Should().Be(protocol);
+        vm.EditingDefinition.Name.Should().Be(formatName);
+        vm.StatusMessage.Should().Contain("命令格式");
+    }
+
+    [Fact]
+    public async Task CreateNew_WhenProtocolAlreadyHasDefaultFormat_ShouldKeepBothFormats()
+    {
+        var vm = CreateViewModel();
+        vm.NewModbusRtuDefinitionCommand.Execute(null);
+        await vm.SaveDefinitionCommand.ExecuteAsync(null);
+
+        vm.NewModbusRtuDefinitionCommand.Execute(null);
+        await vm.SaveDefinitionCommand.ExecuteAsync(null);
+
+        vm.Definitions.Select(d => d.Name).Should().BeEquivalentTo("Modbus-RTU 命令格式", "Modbus-RTU 命令格式 2");
+        vm.Definitions.Should().OnlyContain(d => d.ProtocolType == ProtocolType.ModbusRtu);
     }
 
     [Fact]

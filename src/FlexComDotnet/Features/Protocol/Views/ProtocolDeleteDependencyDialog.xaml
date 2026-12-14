@@ -16,7 +16,7 @@
         <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
             <TextBlock Text="⚠" FontSize="24" Foreground="{DynamicResource WarningBrush}"
                        VerticalAlignment="Center" Margin="0,0,12,0"/>
-            <TextBlock Text="协议被脚本引用" FontSize="16" FontWeight="SemiBold"
+            <TextBlock Text="命令格式被脚本引用" FontSize="16" FontWeight="SemiBold"
                        Foreground="{DynamicResource TextPrimaryBrush}"
                        VerticalAlignment="Center"/>
         </StackPanel>
@@ -26,7 +26,7 @@
                    Foreground="{DynamicResource TextSecondaryBrush}"
                    TextWrapping="Wrap" Margin="0,0,0,8"/>
 
-        <TextBlock Text="删除此协议将导致这些脚本无法正常工作。"
+        <TextBlock Text="删除此命令格式将导致这些脚本无法正常工作。"
                    FontSize="12"
                    Foreground="{DynamicResource TextPrimaryBrush}"
                    TextWrapping="Wrap" Margin="0,0,0,16"/>

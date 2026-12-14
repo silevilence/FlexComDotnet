@@ -393,7 +393,7 @@ public partial class MainWindow : Window
             OpenChecksumCalculator();
         };
 
-        // 订阅协议解析器按钮点击事件
+        // 订阅命令格式管理按钮点击事件
         ActivityBar.ProtocolParserClicked += (sender, args) =>
         {
             OpenProtocolParser();
@@ -458,12 +458,12 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// 打开协议解析器窗口
+    /// 打开命令格式管理窗口
     /// </summary>
     private void OpenProtocolParser()
     {
         ProtocolDefinitionView? view = null;
-        Workspace.OpenDocument("protocol-definitions", "协议管理",
+        Workspace.OpenDocument("protocol-definitions", "命令格式管理",
             () => view = new ProtocolDefinitionView(App.Services.GetRequiredService<ProtocolParserViewModel>()),
             () => view!.RequestCloseAsync(), () => view!.Release());
     }

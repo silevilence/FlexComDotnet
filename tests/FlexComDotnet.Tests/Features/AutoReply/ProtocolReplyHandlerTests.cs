@@ -43,12 +43,12 @@ public class ProtocolReplyHandlerTests
     }
 
     [Fact]
-    public void DisplayName_ShouldNotBeEmpty()
+    public void DisplayName_ShouldIdentifyCommandFormatReply()
     {
         var service = new ProtocolParserService(_checksumService);
         var handler = new ProtocolReplyHandler(service);
 
-        handler.DisplayName.Should().NotBeNullOrEmpty();
+        handler.DisplayName.Should().Contain("命令格式");
     }
 
     [Fact]

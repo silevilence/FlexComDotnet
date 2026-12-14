@@ -46,7 +46,7 @@ public class AutoReplyRule
     public SequentialRuleConfig? SequentialConfig { get; set; }
 
     /// <summary>
-    /// 协议回复配置（Type == Protocol 时有效）
+    /// 按命令格式回复配置（Type == Protocol 时有效）
     /// </summary>
     public ProtocolRuleConfig? ProtocolConfig { get; set; }
 }
@@ -67,12 +67,12 @@ public class MatchRuleConfig
     public MatchType MatchType { get; set; } = MatchType.HexContains;
 
     /// <summary>
-    /// 协议触发 - 关联的协议名称（MatchType == ProtocolParse 时有效）
+    /// 命令格式匹配 - 关联的命令格式名称（MatchType == ProtocolParse 时有效）
     /// </summary>
     public string TriggerProtocolName { get; set; } = string.Empty;
 
     /// <summary>
-    /// 协议触发 - 字段断言列表（AND 逻辑，未配置默认放行）
+    /// 命令格式匹配 - 字段断言列表（AND 逻辑，未配置默认放行）
     /// </summary>
     public List<FieldAssertion> FieldAssertions { get; set; } = [];
 
@@ -92,7 +92,7 @@ public class MatchRuleConfig
     public bool IsResponseHex { get; set; } = true;
 
     /// <summary>
-    /// 协议组帧响应配置（ResponseMode == ProtocolBuild 时有效）
+    /// 按格式组帧响应配置（ResponseMode == ProtocolBuild 时有效）
     /// </summary>
     public ProtocolResponseConfig ProtocolResponse { get; set; } = new();
 }
@@ -120,12 +120,12 @@ public class SequentialRuleConfig
 }
 
 /// <summary>
-/// 协议回复规则配置（内嵌于 AutoReplyRule）
+/// 按命令格式回复规则配置（内嵌于 AutoReplyRule）
 /// </summary>
 public class ProtocolRuleConfig
 {
     /// <summary>
-    /// 关联的协议名称
+    /// 关联的命令格式名称
     /// </summary>
     public string ProtocolName { get; set; } = string.Empty;
 

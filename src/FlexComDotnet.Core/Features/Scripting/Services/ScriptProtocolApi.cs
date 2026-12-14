@@ -45,13 +45,13 @@ internal sealed class ScriptProtocolApi(IProtocolParserService? protocolParserSe
 
         if (protocolParserService == null)
         {
-            errorResult["error"] = "协议服务不可用";
+            errorResult["error"] = "命令格式服务不可用";
             return errorResult;
         }
 
         if (string.IsNullOrEmpty(protocolName) || string.IsNullOrEmpty(hexFrame))
         {
-            errorResult["error"] = "协议名称或帧数据不能为空";
+            errorResult["error"] = "命令格式名称和帧数据均不能为空";
             return errorResult;
         }
 

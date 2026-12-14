@@ -43,20 +43,20 @@ public partial class DataVisualizationViewModel : ObservableObject
     private ObservableCollection<ChannelConfig> _channels = [];
 
     /// <summary>
-    /// 可用的协议解析器列表
+    /// 可用的命令格式列表
     /// </summary>
     [ObservableProperty]
     private ObservableCollection<string> _availableParsers = [];
 
     /// <summary>
-    /// 选中的协议解析器名称
+    /// 选中的命令格式名称
     /// </summary>
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(StartCommand))]
     private string? _selectedParserName;
 
     /// <summary>
-    /// 选中的协议可用字段列表
+    /// 所选命令格式可用字段列表
     /// </summary>
     [ObservableProperty]
     private ObservableCollection<string> _availableFields = [];
@@ -142,7 +142,7 @@ public partial class DataVisualizationViewModel : ObservableObject
         _protocolParserService.ParserRegistered += OnParserRegistered;
         _protocolParserService.ParserRemoved += OnParserRemoved;
 
-        // 加载可用解析器
+        // 加载可用命令格式
         RefreshParsers();
     }
 
@@ -154,7 +154,7 @@ public partial class DataVisualizationViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanStart))]
     private void Start()
     {
-        // 如果没有添加任何通道，自动为选中协议的所有启用字段添加通道
+        // 如果没有添加任何通道，自动为所选命令格式的所有启用字段添加通道
         if (Channels.Count == 0 && !string.IsNullOrEmpty(SelectedParserName))
         {
             AutoAddChannelsForSelectedParser();
@@ -308,7 +308,7 @@ public partial class DataVisualizationViewModel : ObservableObject
     }
 
     /// <summary>
-    /// 刷新可用解析器列表
+    /// 刷新可用命令格式列表
     /// </summary>
     [RelayCommand]
     private void RefreshParsers()
@@ -335,7 +335,7 @@ public partial class DataVisualizationViewModel : ObservableObject
     }
 
     /// <summary>
-    /// 刷新选中协议可用的字段列表
+    /// 刷新所选命令格式可用的字段列表
     /// </summary>
     private void RefreshAvailableFields()
     {
@@ -355,7 +355,7 @@ public partial class DataVisualizationViewModel : ObservableObject
     }
 
     /// <summary>
-    /// 自动为选中协议的所有启用字段添加通道
+    /// 自动为所选命令格式的所有启用字段添加通道
     /// </summary>
     private void AutoAddChannelsForSelectedParser()
     {
@@ -444,7 +444,7 @@ public partial class DataVisualizationViewModel : ObservableObject
     {
         void DoUpdate()
         {
-            StatusMessage = $"帧提取失败 - 已接收 {e.BytesReceived} 字节但无法匹配协议，请检查协议配置（帧头/帧尾）是否与接收数据匹配";
+            StatusMessage = $"帧提取失败，已接收 {e.BytesReceived} 字节。请检查所选命令格式的帧头、帧尾是否与接收数据匹配。";
         }
 
         if (_syncContext != null)

@@ -161,7 +161,7 @@ public partial class SerialCommunicationView : UserControl
     }
 
     /// <summary>
-    /// 协议解析右键菜单点击事件 - 打开非模态解析窗口
+    /// 按格式解析选中的接收数据
     /// </summary>
     private void ProtocolParse_Click(object sender, RoutedEventArgs e)
     {
@@ -183,7 +183,7 @@ public partial class SerialCommunicationView : UserControl
     }
 
     /// <summary>
-    /// 协议组帧按钮点击事件 - 打开非模态组帧窗口
+    /// 打开按格式组帧视图
     /// </summary>
     private void ProtocolBuild_Click(object sender, RoutedEventArgs e)
     {

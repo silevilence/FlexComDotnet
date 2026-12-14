@@ -107,7 +107,7 @@ public interface IVisualizationService
     int MaxDataPoints { get; set; }
 
     /// <summary>
-    /// 选中的协议解析器名称
+    /// 所选命令格式名称
     /// </summary>
     string? SelectedParserName { get; set; }
 
@@ -131,7 +131,7 @@ public interface IVisualizationService
     event EventHandler<VisualizationStateChangedEventArgs>? StateChanged;
 
     /// <summary>
-    /// 帧提取失败事件（接收到数据但协议不匹配）
+    /// 帧提取失败事件（接收到的数据与所选命令格式不匹配）
     /// </summary>
     event EventHandler<ExtractionFailedEventArgs>? ExtractionFailed;
 

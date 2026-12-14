@@ -4,7 +4,7 @@ using FlexComDotnet.Core.Features.Protocol.Models.ModbusRtu;
 namespace FlexComDotnet.Core.Features.Protocol.Models;
 
 /// <summary>
-/// 帧结构定义模型
+/// 命令格式，定义所属协议及该命令的帧结构和字段
 /// </summary>
 public class FrameDefinition
 {
@@ -14,14 +14,14 @@ public class FrameDefinition
     public ProtocolType ProtocolType { get; set; } = ProtocolType.Generic;
 
     /// <summary>
-    /// 协议名称
+    /// 命令格式名称
     /// </summary>
     public string Name { get; set; } = string.Empty;
 
     public override string ToString() => Name;
 
     /// <summary>
-    /// 协议描述
+    /// 命令格式描述
     /// </summary>
     public string Description { get; set; } = string.Empty;
 
@@ -66,7 +66,7 @@ public class FrameDefinition
     public int MaxFrameLength { get; set; }
 
     /// <summary>
-    /// 是否启用此协议定义
+    /// 是否启用此命令格式
     /// </summary>
     public bool IsEnabled { get; set; } = true;
 

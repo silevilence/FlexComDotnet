@@ -84,12 +84,12 @@ public partial class AutoReplyViewModel : ObservableObject, IDisposable
     public ObservableCollection<ReplyLogEntry> ReplyLogs { get; } = [];
 
     /// <summary>
-    /// 可用的协议定义列表
+    /// 可用的命令格式列表
     /// </summary>
     public ObservableCollection<FrameDefinition> AvailableProtocols { get; } = [];
 
     /// <summary>
-    /// 当前编辑的协议字段输入项（协议回复规则专用）
+    /// 当前编辑的命令格式字段输入项（按命令格式回复规则专用）
     /// </summary>
     public ObservableCollection<FieldInputItem> ProtocolFieldInputs { get; } = [];
 
@@ -108,7 +108,7 @@ public partial class AutoReplyViewModel : ObservableObject, IDisposable
     private SequentialFrameViewModel? _selectedEditingFrame;
 
     /// <summary>
-    /// 当前顺序帧的协议字段输入项（协议组帧模式时使用）
+    /// 当前顺序帧的命令格式字段输入项（按格式组帧模式时使用）
     /// </summary>
     public ObservableCollection<FieldInputItem> SequentialFrameFieldInputs { get; } = [];
 
@@ -211,7 +211,7 @@ public partial class AutoReplyViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// 添加协议回复规则
+    /// 添加按命令格式回复规则
     /// </summary>
     [RelayCommand]
     private void AddProtocolRule()
@@ -219,7 +219,7 @@ public partial class AutoReplyViewModel : ObservableObject, IDisposable
         var rule = new AutoReplyRuleViewModel
         {
             Id = Guid.NewGuid().ToString(),
-            Name = $"协议规则 {Rules.Count(r => r.Type == ReplyMode.Protocol) + 1}",
+            Name = $"命令格式规则 {Rules.Count(r => r.Type == ReplyMode.Protocol) + 1}",
             Type = ReplyMode.Protocol,
             SortOrder = Rules.Count,
             IsEnabled = true,
@@ -256,7 +256,7 @@ public partial class AutoReplyViewModel : ObservableObject, IDisposable
     {
         if (SelectedRule == null) return;
 
-        // 匹配规则：同步断言和响应协议字段
+        // 匹配规则：同步断言和响应格式字段
         if (SelectedRule.Type == ReplyMode.Match && SelectedRule.MatchConfig != null)
         {
             SelectedRule.MatchConfig.FieldAssertions = EditingAssertions.Select(a => new FieldAssertion
@@ -288,7 +288,7 @@ public partial class AutoReplyViewModel : ObservableObject, IDisposable
             SelectedRule.SequentialConfig.Frames = EditingFrames.Select(f => f.ToModel()).ToList();
         }
 
-        // 对于协议回复规则，同步字段值
+        // 对于按命令格式回复规则，同步字段值
         if (SelectedRule.Type == ReplyMode.Protocol && SelectedRule.ProtocolConfig != null)
         {
             SelectedRule.ProtocolConfig.FieldValues.Clear();
@@ -493,7 +493,7 @@ public partial class AutoReplyViewModel : ObservableObject, IDisposable
     #region Protocol helpers
 
     /// <summary>
-    /// 刷新可用协议列表
+    /// 刷新可用命令格式列表
     /// </summary>
     [RelayCommand]
     private void RefreshAvailableProtocols()
@@ -507,7 +507,7 @@ public partial class AutoReplyViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// 当选中规则的协议变化时，刷新字段输入
+    /// 当选中规则的命令格式变化时，刷新字段输入
     /// </summary>
     [RelayCommand]
     private void RefreshProtocolFields()
@@ -555,12 +555,12 @@ public partial class AutoReplyViewModel : ObservableObject, IDisposable
     public ObservableCollection<FieldAssertion> EditingAssertions { get; } = [];
 
     /// <summary>
-    /// 当前触发协议的可用字段名称列表（用于断言字段名下拉选择）
+    /// 当前触发格式的可用字段名称列表（用于断言字段名下拉选择）
     /// </summary>
     public ObservableCollection<string> AssertionFieldNames { get; } = [];
 
     /// <summary>
-    /// 匹配规则的响应协议字段输入项
+    /// 匹配规则的响应格式字段输入项
     /// </summary>
     public ObservableCollection<FieldInputItem> MatchResponseFieldInputs { get; } = [];
 
@@ -586,7 +586,7 @@ public partial class AutoReplyViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// 刷新匹配规则的响应协议字段
+    /// 刷新匹配规则的响应格式字段
     /// </summary>
     [RelayCommand]
     private void RefreshMatchResponseFields()
@@ -619,7 +619,7 @@ public partial class AutoReplyViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// 刷新断言可用字段名列表（基于触发协议）
+    /// 刷新断言可用字段名列表（基于触发格式）
     /// </summary>
     [RelayCommand]
     private void RefreshAssertionFieldNames()
@@ -645,7 +645,7 @@ public partial class AutoReplyViewModel : ObservableObject, IDisposable
     #region Sequential Frame Protocol helpers
 
     /// <summary>
-    /// 刷新顺序帧的协议字段输入项
+    /// 刷新顺序帧的命令格式字段输入项
     /// </summary>
     [RelayCommand]
     private void RefreshSequentialFrameFields()
@@ -680,7 +680,7 @@ public partial class AutoReplyViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// 将当前顺序帧协议字段输入同步回 SelectedEditingFrame
+    /// 将当前顺序帧命令格式字段输入同步回 SelectedEditingFrame
     /// </summary>
     private void SyncSequentialFrameFieldsToModel()
     {
@@ -754,7 +754,7 @@ public partial class AutoReplyViewModel : ObservableObject, IDisposable
                 Rules.Add(ruleVm);
             }
 
-            // 刷新可用协议列表
+            // 刷新可用命令格式列表
             RefreshAvailableProtocols();
 
             // 同步到服务
@@ -874,17 +874,17 @@ public partial class AutoReplyViewModel : ObservableObject, IDisposable
     partial void OnDecisionModeChanged(DecisionMode value) => AutoSave();
 
     /// <summary>
-    /// 选中顺序帧变更时同步协议字段
+    /// 选中顺序帧变更时同步命令格式字段
     /// </summary>
     partial void OnSelectedEditingFrameChanged(SequentialFrameViewModel? oldValue, SequentialFrameViewModel? newValue)
     {
-        // 保存上一帧的协议字段
+        // 保存上一帧的命令格式字段
         if (oldValue != null)
         {
             SyncSequentialFrameFieldsToModel();
         }
 
-        // 加载新帧的协议字段
+        // 加载新帧的命令格式字段
         SequentialFrameFieldInputs.Clear();
         if (newValue?.ResponseMode == ResponseBuildMode.ProtocolBuild)
         {
@@ -912,7 +912,7 @@ public partial class AutoReplyViewModel : ObservableObject, IDisposable
             }
         }
 
-        // 加载协议字段编辑上下文
+        // 加载命令格式字段编辑上下文
         ProtocolFieldInputs.Clear();
         if (value?.Type == ReplyMode.Protocol)
         {
@@ -998,7 +998,7 @@ public partial class AutoReplyRuleViewModel : ObservableObject
     private SequentialRuleConfig? _sequentialConfig;
 
     /// <summary>
-    /// 协议回复配置
+    /// 按命令格式回复配置
     /// </summary>
     [ObservableProperty]
     private ProtocolRuleConfig? _protocolConfig;
@@ -1010,7 +1010,7 @@ public partial class AutoReplyRuleViewModel : ObservableObject
     {
         ReplyMode.Match => "匹配",
         ReplyMode.Sequential => "顺序",
-        ReplyMode.Protocol => "协议",
+        ReplyMode.Protocol => "命令格式",
         ReplyMode.Script => "脚本",
         _ => "未知"
     };
@@ -1145,12 +1145,12 @@ public partial class SequentialFrameViewModel : ObservableObject
     [ObservableProperty] private string _protocolName = string.Empty;
 
     /// <summary>
-    /// 协议组帧时的字段值配置
+    /// 按格式组帧时的字段值配置
     /// </summary>
     public Dictionary<string, string> ProtocolFieldValues { get; set; } = [];
 
     /// <summary>
-    /// 协议组帧时的字段 Hex 模式标记
+    /// 按格式组帧时的字段 Hex 模式标记
     /// </summary>
     public Dictionary<string, bool> ProtocolFieldHexModes { get; set; } = [];
 

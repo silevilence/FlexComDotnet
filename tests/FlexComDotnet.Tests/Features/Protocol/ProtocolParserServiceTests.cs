@@ -128,7 +128,7 @@ public class ProtocolParserServiceTests
         var result = service.Parse("NonExisting", [0x01, 0x02]);
 
         result.IsValid.Should().BeFalse();
-        result.ErrorMessage.Should().Contain("未找到解析器");
+        result.ErrorMessage.Should().Contain("未找到命令格式").And.Contain("NonExisting");
     }
 
     [Fact]

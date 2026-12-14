@@ -133,15 +133,15 @@
           </Expander>
         </Grid>
       </TabItem>
-      <TabItem Header="组帧与协议解析">
+      <TabItem Header="组帧与解析">
         <Grid>
           <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
           <WrapPanel Margin="0,8">
             <CheckBox Content="启用定长组帧" IsChecked="{Binding FramingEnabled}" VerticalAlignment="Center" Margin="0,0,10,0"/>
             <TextBlock Text="帧长（字节）" VerticalAlignment="Center" Margin="0,0,6,0"/>
             <TextBox Text="{Binding FrameLength, UpdateSourceTrigger=LostFocus}" Width="65" Margin="0,0,10,0" AutomationProperties.Name="固定帧长"/>
-            <TextBlock Text="协议" VerticalAlignment="Center" Margin="0,0,6,0"/>
-            <ComboBox ItemsSource="{Binding ParserNames}" SelectedItem="{Binding ParserName}" Width="170" Margin="0,0,10,0" AutomationProperties.Name="协议解析器" ToolTip="留空只组帧；协议定义来自协议配置功能。"/>
+            <TextBlock Text="命令格式" VerticalAlignment="Center" Margin="0,0,6,0"/>
+            <ComboBox ItemsSource="{Binding ParserNames}" SelectedItem="{Binding ParserName}" Width="170" Margin="0,0,10,0" AutomationProperties.Name="命令格式" ToolTip="选择「命令格式管理」中保存的格式进行解析。留空时只组帧。"/>
             <Button Content="导出帧与解析结果…" Click="ExportFrames_Click"/>
           </WrapPanel>
           <StackPanel Grid.Row="1">
