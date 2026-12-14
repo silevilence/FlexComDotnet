@@ -8,6 +8,16 @@
 ![License](https://img.shields.io/badge/License-MIT-green)
 ![Rust](https://img.shields.io/badge/Driver-Rust_%2F_WDK-orange?logo=rust)
 
+## Windows 下载与升级
+
+在 [发布页](https://github.com/silevilence/FlexComDotnet/releases) 下载适用于 Windows 10/11 x64 的自包含包。过渡版本同时提供 Setup.exe、MSIX 和 ZIP。
+
+- **安装版** 运行 `FlexComDotnet_版本号_Setup.exe`，从开始菜单启动。下次更新使用新版 Setup 覆盖安装。在 Windows 设置的“已安装的应用”中卸载，个人数据保留在 `%LOCALAPPDATA%\FlexComDotnet\Installed`。
+- **旧 MSIX** 可以先更新到 [V1.10.0 过渡版](https://github.com/silevilence/FlexComDotnet/releases/tag/V1.10.0)，再点“迁移到 Setup.exe”。也可以保存工作、关闭旧版，直接运行新安装器。第一次启动新版时选择迁移。请核对数据后再卸载旧版。
+- **便携版** 将 ZIP 解压到可写目录后运行 `FlexComDotnet.exe`。应用内更新仍使用 ZIP，在原目录完成。
+
+自定义数据目录、冲突处理和重试方法见 [手动迁移说明](tools/Installer/Migration.md)。
+
 ## 📋 项目状态
 
 **V1.9.0 — 外部 Agent 协作编写与模拟测试 Lua 脚本**
@@ -60,7 +70,7 @@
 
 **工程基础**
 - [x] **校验与摘要计算器** - Sum8/16、CRC-8/16/32 多变体、XOR、MD5、SHA-1/256；Hex 输入带 ASCII 预览
-- [x] **CI/CD** - GitHub Actions 自动构建、打包 (.zip/.msix)、CHANGELOG 驱动发布
+- [x] **CI/CD** - GitHub Actions 自动构建、打包 (Setup.exe、ZIP、过渡 MSIX)、CHANGELOG 驱动发布
 - [x] **自动更新** - GitHub API 版本检测、语义版本号比对、下载进度显示、应用内更新
 - [x] **配置持久化** - JSON 配置自动保存/加载 (串口/网络/自动回复/Hook/面板布局)
 

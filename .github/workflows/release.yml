@@ -84,6 +84,7 @@ jobs:
           
           if ($content -match $pattern) {
             $releaseNotes = $Matches[1].Trim()
+            $releaseNotes += "`n`n" + (Get-Content ./tools/Installer/Migration.md -Raw)
             
             # 写入到文件以便后续步骤使用
             $releaseNotes | Out-File -FilePath "RELEASE_NOTES.md" -Encoding utf8
@@ -337,9 +338,7 @@ jobs:
                       throw "Driver version mismatch in $path"
                   }
                   if ($extension -eq 'msix') {
-                      $reader = [IO.StreamReader]::new($archive.GetEntry('AppxManifest.xml').Open())
-                      try { [xml]$manifest = $reader.ReadToEnd() } finally { $reader.Dispose() }
-                      if ($manifest.Package.Identity.Version -ne "$version.0") { throw "MSIX version mismatch in $path" }
+                      ./tools/Installer/Test-Transition.ps1 $version $path
                   }
                   Write-Host "Verified $path ($($archive.Entries.Count) entries)"
               } finally { $archive.Dispose() }
@@ -351,6 +350,7 @@ jobs:
           tag_name: ${{ env.RELEASE_TAG }}
           name: Release ${{ steps.version.outputs.TAG }}
           body_path: RELEASE_NOTES.md
+          fail_on_unmatched_files: true
           draft: false
           prerelease: false
           files: |
