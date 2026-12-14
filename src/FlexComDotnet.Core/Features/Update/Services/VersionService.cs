@@ -10,6 +10,7 @@ namespace FlexComDotnet.Core.Features.Update.Services;
 /// </summary>
 public class VersionService : IVersionService
 {
+    public const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\FlexComDotnet";
     private readonly VersionInfo _currentVersion;
     private InstallationType? _cachedInstallationType;
 
@@ -79,8 +80,7 @@ public class VersionService : IVersionService
 
             if (result == APPMODEL_ERROR_NO_PACKAGE)
             {
-                using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(
-                    @"Software\Microsoft\Windows\CurrentVersion\Uninstall\FlexComDotnet");
+                using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(UninstallKey);
                 return key?.GetValue("InstallLocation") is string path &&
                     string.Equals(path, Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory), StringComparison.OrdinalIgnoreCase)
                     ? InstallationType.Nsis : InstallationType.Portable;

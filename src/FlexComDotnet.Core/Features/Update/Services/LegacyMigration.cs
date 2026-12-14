@@ -1,7 +1,5 @@
 using System.Security.Cryptography;
-using System.Text.Json;
-using FlexComDotnet.Core.Features.Serial.Models;
-using LiteDatabase = LiteDB.LiteDatabase;
+using System.Text.Json.Nodes;
 using FlexComDotnet.Core.Features.Scripting.Services;
 using FlexComDotnet.Core.Features.Serial.Services;
 
@@ -15,6 +13,7 @@ public sealed class LegacyMigration(string target, string backups)
         if (explicitPath != null)
         {
             if (!Directory.Exists(explicitPath)) throw new DirectoryNotFoundException(explicitPath);
+            if (!HasData(explicitPath)) throw new InvalidDataException($"没有找到旧版数据：{explicitPath}");
             yield return explicitPath;
         }
         if (package != null)
@@ -30,8 +29,15 @@ public sealed class LegacyMigration(string target, string backups)
         yield return Path.Combine(local, "FlexComDotnet");
     }
 
-    public string Migrate(IEnumerable<string> sources)
+    public string Migrate(IEnumerable<string> sources, string? package = null)
     {
+        if (package != null)
+        {
+            var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(package)) + Path.DirectorySeparatorChar;
+            var destination = Path.TrimEndingDirectorySeparator(Path.GetFullPath(target)) + Path.DirectorySeparatorChar;
+            if (destination.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+                throw new IOException("请在旧 MSIX 包目录之外选择新版数据目录。");
+        }
         var backup = Directory.CreateDirectory(Path.Combine(backups, Guid.NewGuid().ToString("N"))).FullName;
         var snapshots = new List<string>();
         foreach (var source in sources.Distinct(StringComparer.OrdinalIgnoreCase))
@@ -62,12 +68,24 @@ public sealed class LegacyMigration(string target, string backups)
         foreach (var snapshot in snapshots)
         {
             MergeCommands(snapshot);
-            MergeScripts(snapshot);
+            var bindings = MergeScripts(snapshot);
             foreach (var file in DataFiles(snapshot))
             {
                 var name = Path.GetRelativePath(snapshot, file);
                 if (name is "commands.db" or "commands-log.db" or @"scripts\_scripts.json") continue;
-                CopyDistinct(file, Path.Combine(target, name));
+                if (name == "config.json" && bindings.Count > 0)
+                {
+                    var config = JsonNode.Parse(File.ReadAllText(file))!;
+                    if (config["scriptHookConfig"] is JsonObject hooks)
+                    {
+                        foreach (var (key, value) in hooks.ToList())
+                            if (value != null && bindings.TryGetValue(value.ToString(), out var id)) hooks[key] = id;
+                    }
+                    var adjusted = Path.Combine(snapshot, "adjusted.json");
+                    File.WriteAllText(adjusted, config.ToJsonString());
+                    CopyDistinct(adjusted, Path.Combine(target, name));
+                }
+                else CopyDistinct(file, Path.Combine(target, name));
             }
         }
         Validate(target);
@@ -96,30 +114,24 @@ public sealed class LegacyMigration(string target, string backups)
         return path;
     }
 
-    private void MergeScripts(string snapshot)
+    private Dictionary<string, string> MergeScripts(string snapshot)
     {
+        var bindings = new Dictionary<string, string>();
         var source = Path.Combine(snapshot, "scripts");
-        if (!File.Exists(Path.Combine(source, "_scripts.json"))) return;
+        if (!File.Exists(Path.Combine(source, "_scripts.json"))) return bindings;
         var directory = Path.Combine(target, "scripts");
-        var existing = new ScriptManager(directory).GetAllScripts().ToList();
+        var existing = new ScriptManager(directory);
         var library = new ScriptManager(source);
         foreach (var script in library.GetAllScripts())
         {
             var file = Path.Combine(source, script.FilePath);
             var copy = CopyDistinct(file, Path.Combine(directory, script.FilePath));
             script.FilePath = Path.GetFileName(copy);
-            if (existing.Any(s => s.Id == script.Id && s.FilePath == script.FilePath)) continue;
-            if (existing.Any(s => s.Id == script.Id))
-            {
-                script.Id = Hash(file)[..16] + "-" + script.Id;
-                if (existing.Any(s => s.Id == script.Id)) continue;
-                script.Name += " (MSIX)";
-            }
-            existing.Add(script);
+            var original = script.Id;
+            var imported = existing.ImportScript(script, Hash(copy));
+            if (original != imported) bindings.Add(original, imported);
         }
-        var index = Path.Combine(directory, "_scripts.json");
-        File.WriteAllBytes(index + ".tmp", JsonSerializer.SerializeToUtf8Bytes(existing));
-        File.Move(index + ".tmp", index, overwrite: true);
+        return bindings;
     }
 
     private void MergeCommands(string snapshot)
@@ -133,29 +145,9 @@ public sealed class LegacyMigration(string target, string backups)
         using var old = new LiteDbCommandStorageService(Path.Combine(work, "commands.db"));
         var path = Path.Combine(target, "commands.db");
         var incoming = old.GetAll();
-        // Compare multiplicities, since two identical shortcuts may be intentional.
-        static object Key(CommandItem item) => new
-        {
-            Name = item.Name ?? "", Content = item.Content ?? "", Description = item.Description ?? "",
-            item.IsHexMode, item.IsEnabled, item.SortOrder
-        };
-        using (var db = new LiteDatabase(path))
-        {
-            var collection = db.GetCollection<CommandItem>("commands");
-            var counts = collection.FindAll().CountBy(Key).ToDictionary();
-            foreach (var group in incoming.GroupBy(Key))
-            {
-                foreach (var command in group.Skip(counts.GetValueOrDefault(group.Key)))
-                {
-                    if (collection.FindById(command.Id) != null) command.Id = 0;
-                    collection.Insert(command);
-                }
-            }
-        }
+        using (var commands = new LiteDbCommandStorageService(path)) commands.Import(incoming);
         using var reopened = new LiteDbCommandStorageService(path);
-        var actual = reopened.GetAll().CountBy(Key).ToDictionary();
-        if (incoming.CountBy(Key).Any(pair => actual.GetValueOrDefault(pair.Key) < pair.Value))
-            throw new InvalidDataException("快捷指令内容校验失败。");
+        reopened.VerifyImport(incoming);
     }
 
     public static bool HasData(string root) => DataFiles(root).Any();

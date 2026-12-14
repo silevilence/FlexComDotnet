@@ -71,6 +71,33 @@ public class LiteDbCommandStorageService : ICommandStorageService
         return result.AsInt32;
     }
 
+    internal void Import(IReadOnlyList<CommandItem> incoming)
+    {
+        var counts = _collection.FindAll().CountBy(ImportKey).ToDictionary();
+        foreach (var group in incoming.GroupBy(ImportKey))
+        {
+            foreach (var command in group.Skip(counts.GetValueOrDefault(group.Key)))
+            {
+                if (GetById(command.Id) != null) command.Id = 0;
+                _collection.Insert(command);
+            }
+        }
+    }
+
+    internal void VerifyImport(IReadOnlyList<CommandItem> incoming)
+    {
+        var actual = GetAll().CountBy(ImportKey).ToDictionary();
+        if (incoming.CountBy(ImportKey).Any(pair => actual.GetValueOrDefault(pair.Key) < pair.Value))
+            throw new InvalidDataException("快捷指令内容校验失败。");
+    }
+
+    // LiteDB may normalize empty strings to null. Preserve intentionally repeated commands.
+    private static object ImportKey(CommandItem item) => new
+    {
+        Name = item.Name ?? "", Content = item.Content ?? "", Description = item.Description ?? "",
+        item.IsHexMode, item.IsEnabled, item.SortOrder
+    };
+
     /// <inheritdoc/>
     public bool Update(CommandItem item)
     {

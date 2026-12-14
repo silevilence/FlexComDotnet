@@ -12,7 +12,6 @@ internal sealed record MsixMigration(string? PackageName, string Backup)
     private const string Query = """
         $package = Get-AppxPackage -Name FlexComDotnet | Where-Object Publisher -eq 'CN=FlexComDotnet'
         """;
-    private const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\FlexComDotnet";
 
     private static string[] RunPackageCommand(string command, string? packageName = null)
     {
@@ -37,9 +36,14 @@ internal sealed record MsixMigration(string? PackageName, string Backup)
     public static MsixMigration? Import(string local, string target, string? explicitSource)
     {
         var marker = Path.Combine(target, ".msix-imported");
-        using var key = Registry.CurrentUser.OpenSubKey(UninstallKey, writable: true);
+        using var key = Registry.CurrentUser.OpenSubKey(VersionService.UninstallKey, writable: true);
         var pending = key?.GetValue("MigrationSource") as string;
         if (explicitSource == null && pending == null && File.Exists(marker)) return null;
+        if (pending != null && explicitSource == null && !LegacyMigration.HasData(pending))
+        {
+            key?.DeleteValue("MigrationSource", throwOnMissingValue: false);
+            throw new InvalidDataException($"找不到旧数据：{pending}。请使用 --migrate-from 指定正确的目录。");
+        }
         explicitSource ??= pending;
         var packages = Path.Combine(local, "Packages");
         var identity = Directory.Exists(packages) && Directory.EnumerateDirectories(packages, "FlexComDotnet_*").Any()
@@ -51,8 +55,6 @@ internal sealed record MsixMigration(string? PackageName, string Backup)
         var install = identity.ElementAtOrDefault(2);
         var sources = LegacyMigration.FindSources(local, package, install, explicitSource).ToArray();
         if (explicitSource == null && !sources.Any(LegacyMigration.HasData)) return null;
-        if (package != null && Path.GetFullPath(target).StartsWith(package + "\\", StringComparison.OrdinalIgnoreCase))
-            throw new IOException("请在旧 MSIX 包目录之外选择新版数据目录。");
 
         var choice = MessageBox.Show(
             $"将备份并导入旧版数据到\n{target}\n\n请先保存旧版工作。选择“是”将请求关闭旧版并迁移，选择“否”暂时跳过，取消将退出。",
@@ -60,7 +62,7 @@ internal sealed record MsixMigration(string? PackageName, string Backup)
         if (choice == MessageBoxResult.Cancel) throw new OperationCanceledException();
         if (choice != MessageBoxResult.Yes) return null;
         if (install != null) CloseOldApplication(install);
-        var backup = new LegacyMigration(target, Path.Combine(local, "FlexComDotnet", "MigrationBackups")).Migrate(sources);
+        var backup = new LegacyMigration(target, Path.Combine(local, "FlexComDotnet", "MigrationBackups")).Migrate(sources, package);
         File.WriteAllText(marker, backup);
         key?.DeleteValue("MigrationSource", throwOnMissingValue: false);
         return new MsixMigration(identity.FirstOrDefault(), backup);

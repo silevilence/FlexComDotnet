@@ -94,6 +94,7 @@ public class LegacyMigrationTests : IDisposable
         var state = Path.Combine(package, "LocalState");
         var ordinary = Path.Combine(_root, "FlexComDotnet");
         foreach (var path in new[] { Source, cache, state, ordinary }) Directory.CreateDirectory(path);
+        File.WriteAllText(Path.Combine(Source, "config.json"), "{}");
         var sources = LegacyMigration.FindSources(_root, package, null, Source);
         sources.Should().ContainInOrder(Source, cache, state, ordinary);
     }
@@ -106,5 +107,48 @@ public class LegacyMigrationTests : IDisposable
         Action attempt = () => new LegacyMigration(Target, Backups).Migrate([Source]);
         attempt.Should().Throw<IOException>();
         Directory.GetFiles(Backups, "commands.db", SearchOption.AllDirectories).Should().NotBeEmpty();
+    }
+
+    [Fact]
+    public void FindSources_WhenExplicitSourceEmpty_ShouldNotImportAnotherProfile()
+    {
+        Directory.CreateDirectory(Source);
+        Seed(Path.Combine(_root, "FlexComDotnet"), "COM99");
+        Action discover = () => LegacyMigration.FindSources(_root, null, null, Source).ToList();
+        discover.Should().Throw<InvalidDataException>();
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("LocalState")]
+    public void Migrate_WhenDestinationInsidePackage_ShouldRejectBeforeCopy(string subdirectory)
+    {
+        Seed(Source, "COM23");
+        var package = Path.Combine(_root, "package");
+        var migration = new LegacyMigration(Path.Combine(package, subdirectory), Backups);
+        Action attempt = () => migration.Migrate([Source], package);
+        attempt.Should().Throw<IOException>();
+        Directory.Exists(package).Should().BeFalse();
+    }
+
+    [Fact]
+    public void Migrate_WhenScriptIdConflicts_ShouldKeepBindingToImportedContent()
+    {
+        Seed(Source, "COM23");
+        var library = new ScriptManager(Path.Combine(Source, "scripts"));
+        var script = library.GetAllScripts().Single();
+        new JsonConfigurationService(Path.Combine(Source, "config.json"))
+            .Save(new AppConfig { ScriptHookConfig = { ReplyScriptId = script.Id } }).Should().BeTrue();
+        var destination = Directory.CreateDirectory(Path.Combine(Target, "scripts")).FullName;
+        File.Copy(Path.Combine(Source, "scripts", "_scripts.json"), Path.Combine(destination, "_scripts.json"));
+        File.WriteAllText(Path.Combine(destination, script.FilePath), "other");
+        var migration = new LegacyMigration(Target, Backups);
+        migration.Migrate([Source]);
+        migration.Migrate([Source]);
+        var config = new JsonConfigurationService(Path.Combine(Target, "config.json")).Load();
+        var merged = new ScriptManager(destination);
+        merged.GetAllScripts().Should().HaveCount(2);
+        merged.ReadScriptContent(script.Id).Should().Be("other");
+        merged.ReadScriptContent(config.ScriptHookConfig.ReplyScriptId!).Should().Be("COM23");
     }
 }

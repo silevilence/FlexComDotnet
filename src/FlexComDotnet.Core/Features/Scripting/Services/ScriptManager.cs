@@ -198,6 +198,24 @@ public partial class ScriptManager : IScriptManager
         _scripts.AddRange(next);
     }
 
+    internal string ImportScript(ScriptFileInfo script, string contentHash)
+    {
+        lock (_lock)
+        {
+            using var lease = OpenLibrary();
+            var existing = _scripts.FirstOrDefault(s => s.Id == script.Id);
+            if (existing?.FilePath == script.FilePath) return script.Id;
+            if (existing != null)
+            {
+                script.Id = contentHash[..16] + "-" + script.Id;
+                script.Name += " (MSIX)";
+                if (_scripts.Any(s => s.Id == script.Id)) return script.Id;
+            }
+            CommitScript(script, null, delete: false);
+            return script.Id;
+        }
+    }
+
     public bool UpdateScriptInfo(string scriptId, string? name = null, string? description = null)
         => Change(scriptId, null, name: name, description: description).Status == "saved";
 
