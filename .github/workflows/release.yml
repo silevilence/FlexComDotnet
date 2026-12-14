@@ -151,15 +151,14 @@ jobs:
             throw 'Bundled driver version does not match the release.'
           }
 
-      - name: Create portable ZIP
+      - name: Build NSIS installer and portable ZIP
         shell: pwsh
         run: |
-          $version = "${{ steps.version.outputs.VERSION }}"
-          $zipName = "FlexComDotnet_$version.zip"
-          
-          Compress-Archive -Path ./publish/portable/* -DestinationPath "./publish/$zipName" -Force
-          
-          Write-Host "Created: $zipName"
+          if (!(Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe")) {
+            choco install nsis --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'NSIS installation failed' }
+          }
+          ./tools/Installer/Build-Setup.ps1 '${{ steps.version.outputs.VERSION }}'
 
       - name: Build MSIX package
         shell: pwsh
@@ -278,61 +277,28 @@ jobs:
             throw 'makeappx.exe not found; the release requires both ZIP and MSIX.'
           }
 
-      - name: Sign MSIX package
+      - name: Sign Setup and MSIX packages
         shell: pwsh
         env:
           SIGNING_CERT: ${{ secrets.SIGNING_CERT }}
           SIGNING_CERT_PASSWORD: ${{ secrets.SIGNING_CERT_PASSWORD }}
         run: |
           $version = "${{ steps.version.outputs.VERSION }}"
-          $msixPath = "./publish/FlexComDotnet_$version.msix"
-          
-          # 检查证书是否配置
-          if ([string]::IsNullOrEmpty($env:SIGNING_CERT)) {
-            Write-Warning "SIGNING_CERT not configured, skipping MSIX signing"
-            exit 0
-          }
-          
-          # 解码证书并保存到临时文件
-          $certBase64 = $env:SIGNING_CERT
-          $certBytes = [Convert]::FromBase64String($certBase64)
-          $certPath = "./temp_cert.pfx"
-          [IO.File]::WriteAllBytes($certPath, $certBytes)
-          
-          Write-Host "Certificate saved to temporary file"
-          
-          # 查找 signtool
-          $signtool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" -Recurse | 
-                      Sort-Object -Property FullName -Descending | 
-                      Select-Object -First 1
-          
-          if ($signtool) {
-            Write-Host "Signing MSIX with signtool: $($signtool.FullName)"
-            
-            # 签名 MSIX 包
-            & $signtool.FullName sign `
-              /fd SHA256 `
-              /a `
-              /f $certPath `
-              /p $env:SIGNING_CERT_PASSWORD `
-              /tr http://timestamp.digicert.com `
-              /td SHA256 `
-              $msixPath
-            
-            if ($LASTEXITCODE -eq 0) {
-              Write-Host "MSIX package signed successfully"
-            } else {
-              Write-Error "Failed to sign MSIX package"
-              exit 1
+          if (!$env:SIGNING_CERT) { throw 'Missing release signing certificate' }
+          $certPath = Join-Path $env:RUNNER_TEMP 'FlexComDotnet.pfx'
+          $signtool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" |
+              Sort-Object FullName -Descending | Select-Object -First 1
+          try {
+            [IO.File]::WriteAllBytes($certPath, [Convert]::FromBase64String($env:SIGNING_CERT))
+            foreach ($path in @("./publish/FlexComDotnet_${version}_Setup.exe", "./publish/FlexComDotnet_$version.msix")) {
+              & $signtool.FullName sign /fd SHA256 /a /f $certPath /p $env:SIGNING_CERT_PASSWORD /tr http://timestamp.digicert.com /td SHA256 $path
+              if ($LASTEXITCODE -ne 0) { throw "Signing failed: $path" }
+              $signature = Get-AuthenticodeSignature -FilePath $path
+              if (!$signature.SignerCertificate -or $signature.Status -eq 'HashMismatch') { throw "Invalid signature: $path" }
             }
-          } else {
-            Write-Error "signtool.exe not found in Windows SDK"
-            exit 1
+          } finally {
+            if (Test-Path -LiteralPath $certPath) { Remove-Item -LiteralPath $certPath -ErrorAction Stop }
           }
-          
-          # 清理临时证书文件
-          Remove-Item $certPath -Force
-          Write-Host "Temporary certificate file removed"
 
       - name: Verify release archives
         shell: pwsh
@@ -343,6 +309,7 @@ jobs:
           Add-Type -AssemblyName System.IO.Compression.FileSystem
           $packageDirectory = if ($env:RELEASE_DIRECTORY) { $env:RELEASE_DIRECTORY } else { './publish' }
           $version = $env:RELEASE_VERSION
+          ./tools/Installer/Test-Setup.ps1 $version $packageDirectory -Install
           foreach ($extension in @('msix', 'zip')) {
               $path = Join-Path $packageDirectory "FlexComDotnet_$version.$extension"
               $archive = [IO.Compression.ZipFile]::OpenRead([IO.Path]::GetFullPath($path))
@@ -359,6 +326,7 @@ jobs:
                   if ($extension -eq 'msix') {
                       $required += @('AppxManifest.xml', 'FlexComDotnet.dll', 'FlexComDotnet.Core.dll', 'coreclr.dll')
                   }
+                  if ($extension -eq 'zip') { $required += 'LICENSE' }
                   foreach ($file in $required) {
                       $entry = $archive.GetEntry($file)
                       if ($null -eq $entry -or $entry.Length -eq 0) { throw "Missing or empty release payload: $path :: $file" }
@@ -386,6 +354,7 @@ jobs:
           draft: false
           prerelease: false
           files: |
+            ./publish/FlexComDotnet_${{ steps.version.outputs.VERSION }}_Setup.exe
             ./publish/FlexComDotnet_${{ steps.version.outputs.VERSION }}.zip
             ./publish/FlexComDotnet_${{ steps.version.outputs.VERSION }}.msix
         env:
