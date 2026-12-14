@@ -110,6 +110,7 @@ public partial class UpdateViewModel : ObservableObject
     /// 有可用更新事件（用于通知 UI 显示更新提示）
     /// </summary>
     public event EventHandler? UpdateAvailable;
+    public event EventHandler? InstallerStarted;
 
     public UpdateViewModel(IUpdateService updateService)
     {
@@ -126,7 +127,8 @@ public partial class UpdateViewModel : ObservableObject
         InstallationType = _updateService.InstallationType;
         InstallationTypeText = InstallationType switch
         {
-            Models.InstallationType.Msix => "MSIX 安装版",
+            Models.InstallationType.Msix => "MSIX 过渡版",
+            Models.InstallationType.Nsis => "NSIS 安装版",
             Models.InstallationType.Portable => "ZIP 便携版",
             _ => "未知"
         };
@@ -141,6 +143,21 @@ public partial class UpdateViewModel : ObservableObject
     /// 安装类型显示文本
     /// </summary>
     public string InstallationTypeText { get; }
+    public string DownloadLabel => InstallationType == InstallationType.Msix ? "迁移到 Setup.exe" : "下载更新";
+    private bool _packageMissing;
+
+    private void ShowRelease(UpdateCheckResult result)
+    {
+        _currentRelease = result.ReleaseInfo!;
+        LatestVersion = _currentRelease.Version.ToString();
+        ReleaseNotes = _currentRelease.Body;
+        _packageMissing = result.ErrorMessage != null;
+        HasError = _packageMissing;
+        StatusMessage = result.ErrorMessage ?? $"发现新版本: {LatestVersion}";
+        HasUpdate = true;
+        OpenReleasePageCommand.NotifyCanExecuteChanged();
+        DownloadUpdateCommand.NotifyCanExecuteChanged();
+    }
 
     /// <summary>
     /// 后台静默检查更新（不更新 UI 状态消息）
@@ -153,10 +170,7 @@ public partial class UpdateViewModel : ObservableObject
 
             if (result.IsSuccess && result.HasUpdate && result.ReleaseInfo is not null)
             {
-                _currentRelease = result.ReleaseInfo;
-                LatestVersion = result.LatestVersion!.ToString();
-                ReleaseNotes = result.ReleaseInfo.Body;
-                HasUpdate = true;
+                ShowRelease(result);
                 
                 // 触发更新可用事件
                 UpdateAvailable?.Invoke(this, EventArgs.Empty);
@@ -178,6 +192,9 @@ public partial class UpdateViewModel : ObservableObject
     {
         HasError = false;
         HasUpdate = false;
+        DownloadedFilePath = null;
+        _currentRelease = null;
+        OpenReleasePageCommand.NotifyCanExecuteChanged();
         StatusMessage = "正在检查更新...";
         ReleaseNotes = string.Empty;
 
@@ -192,11 +209,7 @@ public partial class UpdateViewModel : ObservableObject
 
         if (result.HasUpdate && result.ReleaseInfo is not null)
         {
-            _currentRelease = result.ReleaseInfo;
-            LatestVersion = result.LatestVersion!.ToString();
-            ReleaseNotes = result.ReleaseInfo.Body;
-            StatusMessage = $"发现新版本: {LatestVersion}";
-            HasUpdate = true;  // 最后设置，触发命令 CanExecute 重新评估
+            ShowRelease(result);
         }
         else
         {
@@ -265,7 +278,7 @@ public partial class UpdateViewModel : ObservableObject
         }
     }
 
-    private bool CanDownloadUpdate() => HasUpdate && !IsDownloading && _currentRelease is not null;
+    private bool CanDownloadUpdate() => HasUpdate && !_packageMissing && !IsDownloading && _currentRelease is not null;
 
     /// <summary>
     /// 取消下载命令
@@ -289,9 +302,11 @@ public partial class UpdateViewModel : ObservableObject
             return;
         }
 
-        var success = _updateService.LaunchInstallerAndExit(DownloadedFilePath);
-
-        if (!success)
+        if (_updateService.TryLaunchInstaller(DownloadedFilePath))
+        {
+            InstallerStarted?.Invoke(this, EventArgs.Empty);
+        }
+        else
         {
             HasError = true;
             StatusMessage = "无法启动安装程序";

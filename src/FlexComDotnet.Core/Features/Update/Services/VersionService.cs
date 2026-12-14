@@ -52,7 +52,7 @@ public class VersionService : IVersionService
     }
 
     /// <summary>
-    /// 获取当前安装类型 (MSIX 或 Portable)
+    /// 获取当前安装类型 (MSIX、NSIS 或 Portable)
     /// </summary>
     public InstallationType GetInstallationType()
     {
@@ -73,14 +73,17 @@ public class VersionService : IVersionService
         try
         {
             // 使用 GetCurrentPackageFullName API 检测是否为 MSIX 打包应用
-            // 如果返回 APPMODEL_ERROR_NO_PACKAGE，则表示非打包应用（便携版）
+            // 如果返回 APPMODEL_ERROR_NO_PACKAGE，则表示非打包应用
             var length = 0;
             var result = GetCurrentPackageFullName(ref length, null);
 
             if (result == APPMODEL_ERROR_NO_PACKAGE)
             {
-                // 非打包应用，为便携版
-                return InstallationType.Portable;
+                using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(
+                    @"Software\Microsoft\Windows\CurrentVersion\Uninstall\FlexComDotnet");
+                return key?.GetValue("InstallLocation") is string path &&
+                    string.Equals(path, Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory), StringComparison.OrdinalIgnoreCase)
+                    ? InstallationType.Nsis : InstallationType.Portable;
             }
 
             // 如果需要更大的缓冲区或成功，说明是 MSIX 打包应用
@@ -89,8 +92,7 @@ public class VersionService : IVersionService
                 return InstallationType.Msix;
             }
 
-            // 其他情况默认为便携版
-            return InstallationType.Portable;
+            return InstallationType.Unknown;
         }
         catch
         {

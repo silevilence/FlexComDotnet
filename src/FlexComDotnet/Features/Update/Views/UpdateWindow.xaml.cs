@@ -20,6 +20,7 @@ public partial class UpdateWindow : Window
         DataContext = _viewModel;
 
         // 窗口加载时自动检查更新
+        _viewModel.InstallerStarted += OnInstallerStarted;
         Loaded += OnLoaded;
         Closed += OnClosed;
     }
@@ -33,8 +34,16 @@ public partial class UpdateWindow : Window
         }
     }
 
+    private void OnInstallerStarted(object? sender, EventArgs e)
+    {
+        var owner = Owner;
+        Close();
+        owner?.Close();
+    }
+
     private void OnClosed(object? sender, EventArgs e)
     {
+        _viewModel.InstallerStarted -= OnInstallerStarted;
         _viewModel.Cleanup();
     }
 

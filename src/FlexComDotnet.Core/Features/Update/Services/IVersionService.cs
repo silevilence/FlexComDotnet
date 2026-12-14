@@ -29,7 +29,7 @@ public interface IVersionService
     bool IsUpdateAvailable(VersionInfo remoteVersion);
 
     /// <summary>
-    /// 获取当前安装类型 (MSIX 或 Portable)
+    /// 获取当前安装类型 (MSIX、NSIS 或 Portable)
     /// </summary>
     /// <returns>安装类型</returns>
     InstallationType GetInstallationType();

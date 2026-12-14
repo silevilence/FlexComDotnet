@@ -179,8 +179,8 @@ public class UpdateViewModelTests
 
         // Assert
         _sut.DownloadedFilePath.Should().Be(@"C:\temp\app.zip");
-        // 自动安装会调用 LaunchInstallerAndExit
-        _updateServiceMock.Verify(x => x.LaunchInstallerAndExit(@"C:\temp\app.zip"), Times.Once);
+        // 自动安装会调用 TryLaunchInstaller
+        _updateServiceMock.Verify(x => x.TryLaunchInstaller(@"C:\temp\app.zip"), Times.Once);
     }
 
     [Fact]
@@ -227,6 +227,20 @@ public class UpdateViewModelTests
     }
 
     #endregion
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void InstallUpdateCommand_ShouldOnlyRequestCloseAfterSuccessfulLaunch(bool started)
+    {
+        _sut.DownloadedFilePath = "FlexComDotnet_2.0.0_Setup.exe";
+        _updateServiceMock.Setup(x => x.TryLaunchInstaller(_sut.DownloadedFilePath)).Returns(started);
+        var close = false;
+        _sut.InstallerStarted += (_, _) => close = true;
+        _sut.InstallUpdateCommand.Execute(null);
+        close.Should().Be(started);
+        _sut.HasError.Should().Be(!started);
+    }
 
     #region Cleanup Tests
 

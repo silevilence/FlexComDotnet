@@ -27,11 +27,11 @@ public interface IUpdateService
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// 启动安装程序并退出当前应用
+    /// 尝试启动本次下载的更新包，由窗口处理正常关闭流程
     /// </summary>
     /// <param name="installerPath">安装程序路径</param>
     /// <returns>是否成功启动安装程序</returns>
-    bool LaunchInstallerAndExit(string installerPath);
+    bool TryLaunchInstaller(string installerPath);
 
     /// <summary>
     /// 获取当前版本

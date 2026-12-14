@@ -266,90 +266,52 @@ public class UpdateServiceTests
             It.IsAny<CancellationToken>()), Times.Once);
     }
 
-    [Fact]
-    public async Task DownloadUpdateAsync_WhenMsix_ShouldPreferMsixOverZip()
+    [Theory]
+    [InlineData(InstallationType.Nsis, "_Setup.exe")]
+    [InlineData(InstallationType.Msix, "_Setup.exe")]
+    [InlineData(InstallationType.Portable, ".zip")]
+    public async Task DownloadUpdateAsync_WhenMultiplePackages_ShouldOnlyAcceptMatchingRelease(InstallationType type, string suffix)
     {
-        // Arrange
-        var releaseInfo = new ReleaseInfo
+        _versionServiceMock.Setup(x => x.GetInstallationType()).Returns(type);
+        _downloadServiceMock.Setup(x => x.GetDownloadDirectory()).Returns(Path.GetTempPath());
+        _downloadServiceMock.Setup(x => x.DownloadFileAsync(It.IsAny<string>(), It.IsAny<string>(),
+            It.IsAny<Action<DownloadProgress>?>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        var release = new ReleaseInfo
         {
-            TagName = "v1.0.0",
-            Assets =
-            [
-                new ReleaseAsset
-                {
-                    Name = "FlexComDotnet_1.0.0.zip",
-                    DownloadUrl = "https://example.com/app.zip"
-                },
-                new ReleaseAsset
-                {
-                    Name = "FlexComDotnet_1.0.0.msix",
-                    DownloadUrl = "https://example.com/app.msix"
-                }
-            ]
+            TagName = "V2.0.0",
+            Assets = new[] {"other.zip", "other.exe", "FlexComDotnet_1.0.0_Setup.exe", "FlexComDotnet_2.0.0.msix",
+                "FlexComDotnet_2.0.0.zip", "FlexComDotnet_2.0.0_Setup.exe" }
+                .Select(name => new ReleaseAsset { Name = name, DownloadUrl = "https://example.com/" + name }).ToList()
         };
-
-        _versionServiceMock.Setup(x => x.GetInstallationType())
-            .Returns(InstallationType.Msix);
-        _downloadServiceMock.Setup(x => x.GetDownloadDirectory())
-            .Returns(Path.GetTempPath());
-        _downloadServiceMock.Setup(x => x.DownloadFileAsync(
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<Action<DownloadProgress>?>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(true);
-
-        // Act
-        await _sut.DownloadUpdateAsync(releaseInfo);
-
-        // Assert
-        _downloadServiceMock.Verify(x => x.DownloadFileAsync(
-            "https://example.com/app.msix",
-            It.IsAny<string>(),
-            It.IsAny<Action<DownloadProgress>?>(),
-            It.IsAny<CancellationToken>()), Times.Once);
-    }
-
-    [Fact]
-    public async Task DownloadUpdateAsync_WhenMsixAndOnlyZipAvailable_ShouldFallbackToZip()
-    {
-        // Arrange
-        var releaseInfo = new ReleaseInfo
-        {
-            TagName = "v1.0.0",
-            Assets =
-            [
-                new ReleaseAsset
-                {
-                    Name = "FlexComDotnet_1.0.0.zip",
-                    DownloadUrl = "https://example.com/app.zip"
-                }
-            ]
-        };
-
-        _versionServiceMock.Setup(x => x.GetInstallationType())
-            .Returns(InstallationType.Msix);
-        _downloadServiceMock.Setup(x => x.GetDownloadDirectory())
-            .Returns(Path.GetTempPath());
-        _downloadServiceMock.Setup(x => x.DownloadFileAsync(
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<Action<DownloadProgress>?>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(true);
-
-        // Act
-        await _sut.DownloadUpdateAsync(releaseInfo);
-
-        // Assert
-        _downloadServiceMock.Verify(x => x.DownloadFileAsync(
-            "https://example.com/app.zip",
-            It.IsAny<string>(),
-            It.IsAny<Action<DownloadProgress>?>(),
-            It.IsAny<CancellationToken>()), Times.Once);
+        var expected = "FlexComDotnet_2.0.0" + suffix;
+        Path.GetFileName(await _sut.DownloadUpdateAsync(release)).Should().Be(expected);
+        var missing = release with { Assets = release.Assets.Where(a => a.Name != expected).ToList() };
+        (await _sut.DownloadUpdateAsync(missing)).Should().BeNull();
     }
 
     #endregion
+
+    [Theory]
+    [InlineData(InstallationType.Msix, "1.0.0", "Setup.exe")]
+    [InlineData(InstallationType.Nsis, "2.0.0", "Setup.exe")]
+    [InlineData(InstallationType.Portable, "2.0.0", ".zip")]
+    public async Task CheckForUpdateAsync_WhenPackageMissing_ShouldExplainAndKeepReleaseLink(
+        InstallationType type, string tag, string expected)
+    {
+        var release = new ReleaseInfo { TagName = tag, HtmlUrl = "https://example.com/release" };
+        _versionServiceMock.Setup(x => x.GetCurrentVersion()).Returns(VersionInfo.Parse("1.0.0"));
+        _versionServiceMock.Setup(x => x.GetInstallationType()).Returns(type);
+        _versionServiceMock.Setup(x => x.IsUpdateAvailable(release.Version)).Returns(tag == "2.0.0");
+        _releaseServiceMock.Setup(x => x.GetLatestReleaseAsync(default)).ReturnsAsync(release);
+
+        var view = new Core.Features.Update.ViewModels.UpdateViewModel(_sut);
+        await view.CheckForUpdateCommand.ExecuteAsync(null);
+
+        view.HasError.Should().BeTrue();
+        view.StatusMessage.Should().Contain(expected);
+        view.OpenReleasePageCommand.CanExecute(null).Should().BeTrue();
+        view.DownloadUpdateCommand.CanExecute(null).Should().BeFalse();
+    }
 
     #region CurrentVersion Tests
 

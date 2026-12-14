@@ -135,7 +135,7 @@
                                VerticalAlignment="Center"
                                Margin="8,0,0,0"
                                Visibility="{Binding HasUpdate, Converter={StaticResource InverseBoolToVisibilityConverter}}"/>
-                    <TextBlock Text="(有新版本)" 
+                    <TextBlock Text="(可更新或迁移)"
                                Foreground="{DynamicResource WarningBrush}"
                                FontSize="12"
                                VerticalAlignment="Center"
@@ -295,7 +295,7 @@
                               Stretch="Uniform"
                               VerticalAlignment="Center"
                               Margin="0,0,6,0"/>
-                        <TextBlock Text="下载更新" VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding DownloadLabel}" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Button.Content>
             </Button>

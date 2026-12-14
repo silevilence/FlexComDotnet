@@ -18,5 +18,7 @@ public enum InstallationType
     /// <summary>
     /// 未知安装类型
     /// </summary>
-    Unknown
+    Unknown,
+
+    Nsis
 }
