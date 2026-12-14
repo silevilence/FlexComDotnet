@@ -46,10 +46,7 @@ public class JsonConfigurationService : IConfigurationService
                 return new AppConfig();
             }
 
-            var json = File.ReadAllText(ConfigFilePath);
-            var config = JsonSerializer.Deserialize<AppConfig>(json, JsonOptions);
-            
-            return config ?? new AppConfig();
+            return LoadRequired();
         }
         catch (Exception ex)
         {
@@ -58,6 +55,10 @@ public class JsonConfigurationService : IConfigurationService
             return new AppConfig();
         }
     }
+
+    internal AppConfig LoadRequired() =>
+        JsonSerializer.Deserialize<AppConfig>(File.ReadAllText(ConfigFilePath), JsonOptions)
+        ?? throw new InvalidDataException("配置文件内容为空。");
 
     /// <summary>
     /// 保存配置

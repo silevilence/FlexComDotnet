@@ -1,6 +1,7 @@
 Unicode true
 !include "MUI2.nsh"
 !include "x64.nsh"
+!include "FileFunc.nsh"
 !define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\FlexComDotnet"
 Name "FlexComDotnet ${VERSION}"
 OutFile "${ROOT}\FlexComDotnet_${VERSION}_Setup.exe"
@@ -41,6 +42,11 @@ Section
   WriteRegStr HKCU "${KEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegStr HKCU "${KEY}" "QuietUninstallString" '"$INSTDIR\Uninstall.exe" /S'
+  ${GetParameters} $0
+  ${GetOptions} $0 "/MIGRATEFROM=" $1
+  ${If} $1 != ""
+    WriteRegStr HKCU "${KEY}" "MigrationSource" "$1"
+  ${EndIf}
   WriteRegDWORD HKCU "${KEY}" "NoModify" 1
   WriteRegDWORD HKCU "${KEY}" "NoRepair" 1
 SectionEnd

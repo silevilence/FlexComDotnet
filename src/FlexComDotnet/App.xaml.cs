@@ -5,6 +5,8 @@ using System.Windows;
 using System.Windows.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using FlexComDotnet.Services;
+using FlexComDotnet.Core.Features.Update.Models;
+using FlexComDotnet.Core.Features.Update.Services;
 using FlexComDotnet.Core.Features.Serial.Services;
 using FlexComDotnet.Core.Features.Protocol.Services;
 
@@ -32,8 +34,7 @@ public partial class App : Application
     /// <summary>
     /// 崩溃日志文件路径
     /// </summary>
-    private static readonly string CrashLogPath = Path.Combine(
-        AppDomain.CurrentDomain.BaseDirectory, "crash.log");
+    private static string CrashLogPath => Path.Combine(DataDirectory, "crash.log");
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -54,20 +55,29 @@ public partial class App : Application
 
         // 配置依赖注入
         var services = new ServiceCollection();
-        string? dataDirectory = null;
-        var directoryOption = Array.IndexOf(e.Args, "--data-directory");
-        if (directoryOption >= 0)
+        MsixMigration? migration = null;
+        try
         {
-            if (directoryOption + 1 >= e.Args.Length)
+            var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            var type = new VersionService().GetInstallationType();
+            var dataDirectory = GetDirectory(e.Args, "--data-directory") ?? type switch
             {
-                MessageBox.Show("--data-directory 需要指定目录。", "启动参数");
-                Shutdown(1);
-                return;
-            }
-            dataDirectory = Path.GetFullPath(e.Args[directoryOption + 1]);
-            DataDirectory = dataDirectory;
+                InstallationType.Nsis => Path.Combine(local, "FlexComDotnet", "Installed"),
+                InstallationType.Msix => Path.Combine(local, "FlexComDotnet"),
+                _ => null // Preserve the portable edition's existing scripts and logs.
+            };
+            if (dataDirectory != null) DataDirectory = dataDirectory;
+            if (type == InstallationType.Nsis)
+                migration = MsixMigration.Import(local, DataDirectory, GetDirectory(e.Args, "--migrate-from"));
+            services.AddAppServices(dataDirectory);
         }
-        services.AddAppServices(dataDirectory);
+        catch (OperationCanceledException) { Shutdown(); return; }
+        catch (Exception error)
+        {
+            MessageBox.Show($"无法准备数据。旧版和已有备份已保留，请修正问题后重启。\n{error.Message}", "启动失败");
+            Shutdown(1);
+            return;
+        }
         Services = services.BuildServiceProvider();
 
         // 初始化主题服务
@@ -80,6 +90,16 @@ public partial class App : Application
         // 创建并显示主窗口
         var mainWindow = new MainWindow();
         mainWindow.Show();
+        migration?.OfferRemoval(mainWindow);
+    }
+
+    private static string? GetDirectory(string[] args, string option)
+    {
+        var index = Array.IndexOf(args, option);
+        if (index < 0) return null;
+        if (index + 1 >= args.Length || string.IsNullOrWhiteSpace(args[index + 1]))
+            throw new ArgumentException($"{option} 需要指定目录。");
+        return Path.GetFullPath(args[index + 1]);
     }
 
     protected override void OnExit(ExitEventArgs e)

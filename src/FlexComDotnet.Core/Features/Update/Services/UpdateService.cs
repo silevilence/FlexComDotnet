@@ -149,6 +149,13 @@ public class UpdateService : IUpdateService
             var start = InstallationType == InstallationType.Portable
                 ? PreparePortableUpdate(installerPath)
                 : new ProcessStartInfo(installerPath) { UseShellExecute = true };
+            if (InstallationType == InstallationType.Msix)
+            {
+                var args = Environment.GetCommandLineArgs();
+                var index = Array.IndexOf(args, "--data-directory");
+                if (index >= 0 && index + 1 < args.Length)
+                    start.Arguments = $"/MIGRATEFROM=\"{Path.GetFullPath(args[index + 1])}\"";
+            }
             using var process = Process.Start(start);
             return process != null;
         }
