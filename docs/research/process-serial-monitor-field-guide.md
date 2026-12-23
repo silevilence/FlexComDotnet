@@ -1,8 +1,17 @@
-# 第三方上位机串口监控经验与现场排查指南
+# 第三方上位机串口监控开发与现场排查指南
 
-适用于现场工程师和维护 .NET Framework 4.0 客户端的开发人员。主要场景是第三方上位机通过串口控制设备，现场人员短时间观察收发，手动导出日志带回分析。少量 TCP 故障单独抓包。整个流程无需向 Admin.NET 上传数据。
+这份指南面向维护 32 位 .NET Framework 4.0 客户端的开发人员和现场工程师。目标是观察已获授权的第三方上位机与设备之间的串口收发，在本机查看并手动导出日志。自研程序沿用已有日志，少量 TCP 故障单独抓包。整个流程无需服务器、浏览器或在线服务。
 
-本文依据 FlexComDotnet `ba02c04` 的[进程串口监控组件](../../src/FlexCom.ProcessHook/README.md)和仓库已有的虚拟串口验收记录。当前功能仍属实验性。下文的旧系统移植和网络抓包属于建议，未在 XP 或客户生产设备上验证。
+**建议保留 32 位业务程序，按需启动本地诊断工具。** 诊断工具根据上位机的实际位数选择采集组件。先在专用环境验证目标程序的通信不受影响，再安排现场使用。XP SP3 需要单独适配，不能直接部署现代 Windows 上构建的组件。
+
+| 读者要解决的问题 | 阅读顺序 |
+|---|---|
+| 今天能否监控正在生产的上位机？日志能证明什么？ | 第 1、2 节，现场操作与漏采实例 |
+| 如何设计采集、传输和导出？ | 第 3、4 节，模块职责、API、记录格式和故障案例 |
+| 旧系统和不同位数的程序如何配套？ | 第 5、6 节，XP 替代接口与跨位数部署 |
+| 怎样排查 TCP 超时或验收新版本？ | 第 7、8 节，抓包示例与测试判据 |
+
+文中实测数据来自 Windows 10 虚拟机上的实验性实现。容量和延迟参数供开发时比较，XP、客户上位机和物理串口均需另行验收。
 
 ## 1. 现场先判断能回答什么问题
 
@@ -19,7 +28,7 @@
 
 - **允许在维护窗口启动上位机**，优先用“启动并监控”。尤其是使用 .NET `SerialPort` 的程序，启动时就应观察异步请求和完成通知。
 - **上位机已经在生产，不能重启**，选择“附加”。能看到的记录可帮助定位问题，未观察到的完成次数可能未知。不要为了补日志重启设备或重复执行生产动作。
-- **无法确认兼容性或厂商不允许在进程内加载组件**，优先使用厂商诊断日志或合适的外部监听器。标准 Windows 串口通常由上位机[独占打开](https://learn.microsoft.com/en-us/windows/win32/devio/communications-resource-handles)，不要用另一个串口助手抢开同一 COM 口。
+- **无法确认兼容性或厂商不允许在进程内加载组件**，优先使用厂商诊断日志或合适的外部监听器。标准 Windows 串口通常由上位机独占打开，不要用另一个串口助手抢开同一 COM 口。
 
 ### 一次现场采集的顺序
 
@@ -31,7 +40,7 @@
 
 ## 2. 为什么中途附加会少一条
 
-[2026-11-03 验收](2026-11-03-process-hook-fixes.md)在 Windows 10 19045 虚拟机上使用成对虚拟串口 COM12 ↔ COM22。测试程序为 .NET 10 `SerialPort`，两个端点都在被观察的进程里。每轮双向各传 7 字节，共两写两读。只统计读写，不把控制事件算进去。
+2026 年 11 月 3 日的测试在 Windows 10 19045 虚拟机上使用成对虚拟串口 COM12 ↔ COM22。测试程序为 .NET 10 `SerialPort`，两个端点都在被观察的进程里。每轮双向各传 7 字节，共两写两读。只统计读写，不把控制事件算进去。
 
 | 场景 | 应采读写条数 | x86 实采 | x64 实采 |
 |---|---:|---:|---:|
@@ -40,13 +49,46 @@
 | 运行中附加，单轮 | 4 | 3 条 / 21 字节 | 3 条 / 21 字节 |
 | 运行中附加，200 轮 | 800 | 797 条 / 5579 字节 | 798 条 / 5586 字节 |
 
-直接看 [x86 单轮附加日志](samples/process-hook/2026-11-03/final-v4/managed-x86-attach-1.json)。文件里有四个对象，第一条是“能力提示”，剩下两读一写，少了一次写完成。所有记录的 `DroppedRecords` 都为零。业务端实际收发成功。
+下面是 x86 单轮附加实测的全部四条记录，省略了时间等无关字段。用“句柄 / 代次”区分两个端口，代次是为每次识别到的新串口实例分配的编号。
 
-原因是上位机的线程可能在附加前就进入了异步完成等待。采集端无法回溯那次调用，甚至没有机会计数。**已知丢弃为零，只能说明已统计的环节没有报告丢弃。** [最终批次](samples/process-hook/2026-11-03/final-v4/finished.txt)仍有四项失败，均为上述两个架构的附加用例。不能用启动模式的成功结果替代附加验收，也不能把这些数字当作其他上位机的固定漏采率。
+| 序号 | 句柄 / 代次 | 事件 | 实际完成字节 | 已知丢弃总数 |
+|---:|---|---|---:|---:|
+| 0 | 无 | 能力提示，附加前的等待可能漏采 | 0 | 0 |
+| 1 | 872 / 2 | 读完成 | 7 | 0 |
+| 2 | 872 / 2 | 写完成 | 7 | 0 |
+| 3 | 812 / 1 | 读完成 | 7 | 0 |
 
-## 3. 代码在哪里，哪些 API 负责什么
+业务端两次发送和两次接收都成功。采集端的四条记录中只有三条读写，缺了句柄 812 的写完成。这里能确认漏了一次，是因为测试程序另外记录了真实收发次数。现场缺少这个对照时，漏采数量可能根本无法计算。
 
-当前实现由 .NET 10 控制端、与目标位数匹配的原生助手和使用 Microsoft Detours 的 C++ DLL 组成。所选进程内产生记录，控制端从共享内存读取，最后由界面筛选和导出。无需 FlexCom 的串口监控内核驱动，设备自身的串口驱动仍须正常工作。
+上位机线程可能在附加前就进入了异步完成等待。采集端无法回溯那次调用，甚至没有机会计数。**已知丢弃为零，只说明已统计的环节没有报告丢弃。** 两种位数的附加单轮与压力用例均未通过完整性验收。不能用启动模式的结果替代附加验收，也不能把表中的数字当成其他上位机的固定漏采率。
+
+## 3. 本地诊断工具的设计
+
+### 3.1 模块与数据流
+
+用户态 API Hook 在目标进程里观察它调用 Windows 串口接口的结果。第三方上位机继续独占原来的串口，采集模块复制可确认的收发数据。无需另装串口监控内核驱动，串口设备自身的驱动仍须正常工作。
+
+```text
+32 位业务程序 ──按需打开──► 本地诊断窗口 ──选择目标和位数──► 配套助手
+                              ▲
+                              │ 读取共享内存，保留最近的记录
+                              │
+第三方上位机内的采集模块 ───────┘
+       │ 观察上位机原有的串口调用
+       ▼
+Windows 串口驱动 ◄────────► 现场设备
+```
+
+| 模块 | 职责 | 失败时的行为 |
+|---|---|---|
+| 诊断窗口 | 选择目标、管理会话、显示和导出 | 不在界面线程等待目标退出。断开时保留可导出的历史 |
+| 配套助手 | 检查目标身份、架构和组件版本，协调启动或附加 | 权限不足、目标已变化或组件不匹配时停止，明确报告原因 |
+| 进程内采集模块 | 区分串口和普通文件，关联请求与完成，复制数据 | 保留上位机调用结果，无法确认的数据标为不可用，不阻塞等待界面 |
+| 记录接收端 | 分批读取队列、检查记录、插入缺口、维护历史 | 发现版本或长度错误时中止解码，旧会话记录直接隔离 |
+
+实测实现使用 .NET 10 控制端、原生助手和基于 Microsoft Detours 4.0.1 的 C++ 采集模块。旧客户端可以沿用上述分工和记录格式。若分发 Detours，随包保留 MIT 许可声明。
+
+### 3.2 Windows API 分工
 
 | 环节 | 当前使用的 API 或结构 | 维护要点 |
 |---|---|---|
@@ -61,31 +103,65 @@
 | 调用语义 | `GetLastError`、`SetLastError` | 保持原调用的返回值和错误状态。成功时错误码可能是旧值 |
 | 记录传输 | `MemoryMappedFile`、`OpenFileMappingW`、`MapViewOfFile`、互斥量、会话号 | 两端按固定布局交换数据，仅传字节副本。每次连接核对版本、记录大小和会话 |
 
-查源码时，可按问题直接定位。
+### 3.3 一次会话从开始到结束
 
-- **身份和生命周期**见 [ProcessMonitorTargets.cs](../../src/FlexComDotnet.Core/Features/ProcessMonitor/Services/ProcessMonitorTargets.cs)、[Helper.cpp](../../src/FlexCom.ProcessHook/Helper.cpp) 和 [ProcessMonitorSession.cs](../../src/FlexComDotnet.Core/Features/ProcessMonitor/Services/ProcessMonitorSession.cs)。
-- **串口识别和异步完成**见 [Hook.cpp](../../src/FlexCom.ProcessHook/Hook.cpp) 的 `Serial`、`ImmediateResult`、`CompletePending` 和 `HookWaitComm`。回归用例在 [HookContractTests.cpp](../../tests/FlexCom.ProcessHook.Tests/HookContractTests.cpp)。
-- **共享内存和丢弃标记**见 [Shared.h](../../src/FlexCom.ProcessHook/Shared.h)、[NativeProcessMonitorTransport.cs](../../src/FlexComDotnet.Core/Features/ProcessMonitor/Services/NativeProcessMonitorTransport.cs) 和 [ProcessMonitorRecordStream.cs](../../src/FlexComDotnet.Core/Features/ProcessMonitor/Services/ProcessMonitorRecordStream.cs)。
-- **筛选、组帧和导出**见 [ProcessMonitorViewModel.cs](../../src/FlexComDotnet.Core/Features/ProcessMonitor/ViewModels/ProcessMonitorViewModel.cs) 及[托管测试](../../tests/FlexComDotnet.Tests/Features/ProcessMonitor/)。
+1. **建立会话。** 记录目标 PID 和进程创建时间，分配新的 `SessionId`。同一目标只允许一个活动会话。等组件确认就绪再显示“监控中”。中途附加时保留一条可导出的能力提示。
+2. **识别串口。** 遇到刚打开或首次出现的句柄，先确认 `GetFileType` 返回 `FILE_TYPE_CHAR`，再看 `GetCommState` 能否取得串口配置。名称未知时按句柄和代次归类。关闭成功后结束该代次，数值相同的下一个句柄必须另起一代。
+3. **跟踪请求。** 每个请求分配独立编号。同步完成按返回值记账。异步挂起的请求保留到收到可确认的完成结果。等待超时只结束本次等待。多个通知指向同一笔请求时只发布一次业务完成。
+4. **读取记录。** 先核对会话及队列边界，再批量取出记录。观察累计丢弃值的变化，在下一条有效记录前插入缺口。若批末才发现新增丢弃，末尾也要补缺口，避免一直等不到下一条数据。
+5. **停止和重连。** 停止采集后目标继续通信。保留本次历史直至导出或开始新会话。会话切换后，旧请求迟到的完成和丢弃计数都不能污染新会话。采集窗口异常退出时，应能停止采集且不结束上位机。
+
+### 3.4 一条原始记录需要保存什么
+
+建议把会话信息与记录一起导出。会话信息至少包含设备编号、上位机名称和版本、目标位数、启动或附加方式、开始和结束时间、时区、筛选条件及历史淘汰数。这样把一个文件带回办公室就能解释采集范围。
+
+| 字段 | 含义和判读方法 |
+|---|---|
+| `SessionId`、`ProcessId`、`ProcessStartTime` | 标识一次监控及对应的进程实例，避免重启后同一 PID 混入旧数据 |
+| `PortName`、`Handle`、`HandleGeneration` | 端口显示名、句柄数值和代次。端口名可以未知 |
+| `RequestId`、`Sequence`、`Timestamp` | 请求编号、记录发布顺序、带时区的完成时间。并发请求可以后提交先完成 |
+| `Api`、`Direction`、`Detail` | 接口或事件名、发送 / 接收 / 控制、配置或异常说明 |
+| `RequestedLength`、`CompletedLength` | 应用请求的字节数和实际完成的字节数 |
+| `WriteAttempt`、`Data` | 写入前的尝试内容和确认成功的实际数据。失败时不要把尝试内容当成成功发送 |
+| `Succeeded`、`ErrorCode` | 原调用的成功标志和错误码。先看成功标志，控制提示另行解释 |
+| `Integrity`、`DroppedRecords` | 这条记录的完整性和会话已知丢弃累计值。累计值不包含无法观察的调用 |
+
+`Integrity` 建议保留六种状态。`Complete` 表示这条观察完整，`Gap` 表示采集有缺口，`Truncated` 表示只保存了部分字节，`Failed` 表示业务调用失败，`Disconnected` 表示会话中断，`Unavailable` 表示数据无法可靠取得。单条 `Complete` 不保证整场采集完整。
+
+例如，应用尝试写入 8 字节，系统只确认完成前 5 字节。下面是可以独立解码的 JSON 片段，省略了会话字段。第一段解码为 `01 02 03 04 05 06 07 08`，第二段只有 `01 02 03 04 05`。统计成功发送量时只计 5 字节。
+
+```json
+{
+  "Api": "WriteFile",
+  "Direction": "Transmit",
+  "RequestedLength": 8,
+  "CompletedLength": 5,
+  "WriteAttempt": "AQIDBAUGBwg=",
+  "Data": "AQIDBAU=",
+  "Succeeded": true,
+  "Integrity": "Complete",
+  "DroppedRecords": 0
+}
+```
 
 ## 4. 实现中踩过的坑
 
 ### 一次写入 7 字节，为什么日志曾经只显示 4 字节？
 
-[修复记录](2026-11-03-process-hook-fixes.md)里有个典型故障。写操作马上返回成功，但另一个线程已经取走完成包，随后 `WaitCommEvent` 又用了同一块 `OVERLAPPED` 内存。采集端再去查旧地址，读到的是控制事件的 4 字节结果。那次业务写入实际上完成了 7 字节。
+在一次并发测试中，写操作马上返回成功，但另一个线程已经取走完成包，随后 `WaitCommEvent` 又用了同一块 `OVERLAPPED` 内存。采集端再去查旧地址，读到的是控制事件的 4 字节结果。那次业务写入实际上完成了 7 字节。
 
 由此得到几条维护原则。
 
-- **提交和完成分开。** [ReadFile](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-readfile) 返回 `FALSE` 且错误为 `ERROR_IO_PENDING` 时，请求仍在进行。不要提前把读缓冲区记成 RX。请求写 8 字节、只成功完成 5 字节时，`WriteAttempt` 可以保留 8 字节，`Data` 只取实际完成的 5 字节。
+- **提交和完成分开。** `ReadFile` 返回 `FALSE` 且错误为 `ERROR_IO_PENDING` 时，请求仍在进行。不要提前把读缓冲区记成 RX。请求写 8 字节、只成功完成 5 字节时，`WriteAttempt` 可以保留 8 字节，`Data` 只取实际完成的 5 字节。
 - **每次完成只归属一个请求。** 同一内存地址可重复使用。结合句柄代次、请求 ID 和会话判断。读完成时在仍能确认归属的阶段复制数据，再交给下游。归属不明就报告缺口，不能把新请求的数据记给旧请求。
-- **不能假定每次成功都有完成包。** [事件句柄低位](https://learn.microsoft.com/en-us/windows/win32/api/ioapiset/nf-ioapiset-getqueuedcompletionstatus)和[完成通知模式](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-setfilecompletionnotificationmodes)会影响通知。当前实现记录提交时的模式。使用[批量完成](https://learn.microsoft.com/en-us/windows/win32/api/ioapiset/nf-ioapiset-getqueuedcompletionstatusex)时按每项的 `lpOverlapped` 检查状态。
+- **不能假定每次成功都有完成包。** 事件句柄低位和完成通知模式会影响通知。当前实现记录提交时的模式。使用批量完成时按每项的 `lpOverlapped` 检查状态。
 - **观察范围有限。** 仅等待事件后直接检查 `OVERLAPPED.Internal`、线程池 I/O 回调、直接 NT 调用、跨进程复制句柄等路径不能保证完整。停止监控会保留目标进程，DLL 也会驻留到目标退出，以免破坏在途回调。升级后应等到获准的维护窗口再重启目标。
 
 ### 队列只用了 19 格，为什么会丢 614 条？
 
-旧版 x64 的 30 秒基线里，业务完成 7440 次，采到 6826 次，队列峰值仅 19/256。生产者当时采用零等待，遇到消费者持锁就会丢失观察。扩大队列对这种情况没有帮助。详见[基线与计数口径](2026-11-03-process-hook-fixes.md)。
+旧版 x64 的 30 秒基线里，业务完成 7440 次，采到 6826 次，队列峰值仅 19/256。生产者当时采用零等待，遇到消费者持锁就会丢失观察。扩大队列对这种情况没有帮助。核算时要减掉预热阶段。会话快照争锁累计 375 次，发布争锁 276 次，预热丢弃 37 次，测试期净增 375 + 276 − 37 = 614，正好等于 7440 − 6826。
 
-当前版本缩短消费者持锁时间，环形队列至多分两段复制，解码和界面分发放到锁外。生产者等待参数为 10 ms，调度可能让实际耗时更长。排障时分别看以下四类现象。
+改进后缩短了消费者持锁时间，环形队列至多分两段复制，解码和界面分发放到锁外。生产者等待参数为 10 ms，调度可能让实际耗时更长。排障时分别看以下四类现象。
 
 | 现象 | 怎么判断 |
 |---|---|
@@ -94,17 +170,17 @@
 | 记录在，但载荷不全 | 每条最多保留 1024 字节实际数据和 1024 字节写入尝试。对照 `Integrity` 和原始长度判断截断 |
 | 记录曾经出现，导出时找不到 | 默认只保留最近 10000 条原始记录和 2000 个派生帧。另查界面的淘汰计数及筛选条件 |
 
-`DroppedRecords` 是累计值，不能把每行相加。共享内存 ABI v4 头部 176 字节（含 104 字节诊断区），每条记录 2464 字节，队列 256 条。修改布局须同时核对原生结构、托管读取偏移与合约测试，不能混用新控制端和旧驻留 DLL。
+`DroppedRecords` 是累计值，不能把每行相加。例如三条连续记录的累计值是 0、2、2，说明第一条和第二条之间新丢失了两条观察记录，仅需插入一条标明增量为 2 的缺口提示。采集丢弃、历史淘汰和手动筛选应分开显示。
 
 ### 日志和组帧容易看错的地方
 
-- 界面可显示 HEX，原始 JSON 里 `Data` 和 `WriteAttempt` 是 Base64。样本中的 `AAECf4D+/w==` 解码为 `00 01 02 7F 80 FE FF`。按二进制保留零字节，别把它当普通字符串。
+- 界面可显示 HEX，原始 JSON 里 `Data` 和 `WriteAttempt` 是 Base64。例如 `AAECf4D+/w==` 解码为 `00 01 02 7F 80 FE FF`。按二进制保留零字节，别把它当普通字符串。
 - 一次读可能只含半帧，也可能含多帧。当前提供显式定长组帧，按会话、进程身份、句柄代次和方向隔离。遇到缺口、失败或截断要中断拼接。组帧使用保留的全部记录，原始列表的筛选不会限制组帧范围。
 - 例如常见 Modbus RTU 读两个寄存器，请求 8 字节，正常应答 9 字节，异常应答还会更短。把帧长统一设成 8 很容易错位。优先保留原始记录，离线根据功能码、长度和 CRC 核对边界。不能拿 API 时间戳精确还原 RTU 线路静默时间。
 
 ## 5. XP 兼容性与 API 替代方案
 
-**XP SP3 有基本串口收发能力，但当前助手和 DLL 无法直接在 XP 上运行。** [微软兼容表](https://learn.microsoft.com/en-us/dotnet/framework/install/on-windows-and-server)列出 XP SP3 可运行到 .NET Framework 4.0.3。这个结论适用于旧业务程序。当前 FlexCom 控制端依赖 .NET 10，原生组件还有各自的 Windows 版本要求。
+**XP SP3 有基本串口收发能力，但当前助手和 DLL 无法直接在 XP 上运行。** 微软兼容表列出 XP SP3 可运行到 .NET Framework 4.0.3。这个结论适用于旧业务程序。实测版本的控制端依赖 .NET 10，原生组件还有各自的 Windows 版本要求。
 
 建议保留现有 x86 业务程序，只增加按需打开本地诊断工具的入口。先用目标系统副本验证程序能加载、能收发、停止后业务正常，再投入界面工作。独立工具能隔离界面和导出故障，进程内组件仍可能影响上位机。
 
@@ -112,9 +188,9 @@
 
 | 观察内容 | XP 已有的接口 | 对串口监控的意义 |
 |---|---|---|
-| 端口身份和配置 | `CreateFileA/W`、`CloseHandle`、[GetCommState](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-getcommstate)、`SetCommState`、`GetCommTimeouts`、`SetCommTimeouts` | 可跟踪打开、关闭和参数变化。中途附加仍可能不知道 COM 名称 |
-| 同步、重叠和回调收发 | [ReadFile](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-readfile)、`WriteFile`、`ReadFileEx`、`WriteFileEx` | 可分别记录提交与完成。名称带 `Ex` 的接口也可能支持 XP |
-| 异步完成 | [GetOverlappedResult](https://learn.microsoft.com/en-us/windows/win32/api/ioapiset/nf-ioapiset-getoverlappedresult)、`CreateIoCompletionPort`、[GetQueuedCompletionStatus](https://learn.microsoft.com/en-us/windows/win32/api/ioapiset/nf-ioapiset-getqueuedcompletionstatus) | 可观察完成查询和单项 IOCP。第 4 节的复用、去重和缺口规则仍然适用 |
+| 端口身份和配置 | `CreateFileA/W`、`CloseHandle`、`GetCommState`、`SetCommState`、`GetCommTimeouts`、`SetCommTimeouts` | 可跟踪打开、关闭和参数变化。中途附加仍可能不知道 COM 名称 |
+| 同步、重叠和回调收发 | `ReadFile`、`WriteFile`、`ReadFileEx`、`WriteFileEx` | 可分别记录提交与完成。名称带 `Ex` 的接口也可能支持 XP |
+| 异步完成 | `GetOverlappedResult`、`CreateIoCompletionPort`、`GetQueuedCompletionStatus` | 可观察完成查询和单项 IOCP。第 4 节的复用、去重和缺口规则仍然适用 |
 | 事件和控制 | `WaitCommEvent`、`EscapeCommFunction`、`PurgeComm`、`CancelIo` | 仍须分开记录控制事件、取消请求和最终完成 |
 
 ### 5.2 XP 缺少哪些 API，应该怎样处理
@@ -123,73 +199,101 @@
 
 | 当前依赖及最低客户端版本 | XP 适配建议 | 需要验证的差异 |
 |---|---|---|
-| [CancelIoEx](https://learn.microsoft.com/en-us/windows/win32/api/ioapiset/nf-ioapiset-cancelioex) · Vista | 保留 [CancelIo](https://learn.microsoft.com/en-us/windows/win32/api/ioapiset/nf-ioapiset-cancelio) 的观察 | 仅取消调用线程在该句柄上发起的挂起操作。无法等价替换跨线程或按请求取消 |
-| [GetQueuedCompletionStatusEx](https://learn.microsoft.com/en-us/windows/win32/api/ioapiset/nf-ioapiset-getqueuedcompletionstatusex) · Vista | XP 覆盖单项 `GetQueuedCompletionStatus` | 没有该批量接口。仍要区分等待超时与取到失败的完成包 |
-| [SetFileCompletionNotificationModes](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-setfilecompletionnotificationmodes) · Vista | XP 不依赖此接口设置的跳过成功通知模式 | 仍要考虑 `OVERLAPPED.hEvent` 低位抑制通知，不能假定必有完成包 |
-| [GetOverlappedResultEx](https://learn.microsoft.com/en-us/windows/win32/api/ioapiset/nf-ioapiset-getoverlappedresultex) · Windows 8 | XP 覆盖 `GetOverlappedResult` | 普通版没有相同的超时和可警报等待参数。不能主动增加阻塞等待 |
-| [GetTickCount64](https://learn.microsoft.com/en-us/windows/win32/api/sysinfoapi/nf-sysinfoapi-gettickcount64) · Vista | 采集端存活检查可用 [GetTickCount](https://learn.microsoft.com/en-us/windows/win32/api/sysinfoapi/nf-sysinfoapi-gettickcount)，按无符号差值判断短时间间隔 | 约 49.7 天回绕。不能照搬 `now >= next` 的绝对截止值比较，需测试跨回绕后仍能发现采集端退出 |
-| [GetSystemTimePreciseAsFileTime](https://learn.microsoft.com/en-us/windows/win32/api/sysinfoapi/nf-sysinfoapi-getsystemtimepreciseasfiletime) · Windows 8 | 日志时间可用 [GetSystemTimeAsFileTime](https://learn.microsoft.com/en-us/windows/win32/api/sysinfoapi/nf-sysinfoapi-getsystemtimeasfiletime) | 精度降低，多条记录可能同一时间。保留 `Sequence` 表示发布顺序，不能据此推断物理线序 |
-| [SRW 锁](https://learn.microsoft.com/en-us/windows/win32/api/synchapi/nf-synchapi-acquiresrwlockexclusive) 和 [InitializeCriticalSectionEx](https://learn.microsoft.com/en-us/windows/win32/api/synchapi/nf-synchapi-initializecriticalsectionex) · Vista | 进程内锁可评估 `CRITICAL_SECTION` 和 [InitializeCriticalSection](https://learn.microsoft.com/en-us/windows/win32/api/synchapi/nf-synchapi-initializecriticalsection) | 共享读变为互斥访问。重测并发延迟和丢弃，不能用进程内临界区替代跨进程队列互斥量 |
-| [IsWow64Process2](https://learn.microsoft.com/en-us/windows/win32/api/wow64apiset/nf-wow64apiset-iswow64process2) · Windows 10 1709 | 在限定 x86/x64 的环境中，结合 [GetNativeSystemInfo](https://learn.microsoft.com/en-us/windows/win32/api/sysinfoapi/nf-sysinfoapi-getnativesysteminfo) 和 [IsWow64Process](https://learn.microsoft.com/en-us/windows/win32/api/wow64apiset/nf-wow64apiset-iswow64process) | 控制端和助手都需要适配。返回“未运行于 WOW64”不能单独证明目标是 x64，详见第 6 节 |
+| `CancelIoEx` · Vista | 保留 `CancelIo` 的观察 | 仅取消调用线程在该句柄上发起的挂起操作。无法等价替换跨线程或按请求取消 |
+| `GetQueuedCompletionStatusEx` · Vista | XP 覆盖单项 `GetQueuedCompletionStatus` | 没有该批量接口。仍要区分等待超时与取到失败的完成包 |
+| `SetFileCompletionNotificationModes` · Vista | XP 不依赖此接口设置的跳过成功通知模式 | 仍要考虑 `OVERLAPPED.hEvent` 低位抑制通知，不能假定必有完成包 |
+| `GetOverlappedResultEx` · Windows 8 | XP 覆盖 `GetOverlappedResult` | 普通版没有相同的超时和可警报等待参数。不能主动增加阻塞等待 |
+| `GetTickCount64` · Vista | 采集端存活检查可用 `GetTickCount`，按无符号差值判断短时间间隔 | 约 49.7 天回绕。不能照搬 `now >= next` 的绝对截止值比较，需测试跨回绕后仍能发现采集端退出 |
+| `GetSystemTimePreciseAsFileTime` · Windows 8 | 日志时间可用 `GetSystemTimeAsFileTime` | 精度降低，多条记录可能同一时间。保留 `Sequence` 表示发布顺序，不能据此推断物理线序 |
+| SRW 锁 （`AcquireSRWLockShared/Exclusive`）和 `InitializeCriticalSectionEx` · Vista | 进程内锁可评估 `CRITICAL_SECTION` 和 `InitializeCriticalSection` | 共享读变为互斥访问。重测并发延迟和丢弃，不能用进程内临界区替代跨进程队列互斥量 |
+| `IsWow64Process2` · Windows 10 1709 | 在限定 x86/x64 的环境中，结合 `GetNativeSystemInfo` 和 `IsWow64Process` | 控制端和助手都需要适配。返回“未运行于 WOW64”不能单独证明目标是 x64，详见第 6 节 |
 
 ### 5.3 为何改完源码仍可能启动失败
 
-本次用 `dumpbin /headers` 和 `dumpbin /imports` 检查本地已有的 `src/FlexCom.ProcessHook/artifacts/x86/` 产物。两个文件的操作系统版本和子系统版本字段均为 `6.00`。除上表中的调用外，导入表还有以下依赖。
+在安装了 Visual C++ 工具的开发机上，分别对准备交付的助手 EXE 和采集 DLL 执行 `dumpbin /headers 文件名` 和 `dumpbin /imports 文件名`。前者检查系统和子系统版本，后者列出依赖的入口。一次 x86 构建检查中，两个文件的系统和子系统版本字段均为 `6.00`。除上表中的调用外，导入表还有以下依赖。
 
 | x86 文件 | 额外的静态导入 |
 |---|---|
-| `FlexCom.ProcessHook.dll` | `FlsAlloc`、`FlsFree`、`FlsGetValue`、`FlsSetValue`、`InitializeCriticalSectionEx` |
-| `FlexCom.ProcessHook.Helper.exe` | 同上，另有 `LCMapStringEx` |
+| 采集 DLL | `FlsAlloc`、`FlsFree`、`FlsGetValue`、`FlsSetValue`、`InitializeCriticalSectionEx` |
+| 助手 EXE | 同上，另有 `LCMapStringEx` |
 
-这些依赖可能由运行库或第三方库引入。微软列出的 [FlsAlloc](https://learn.microsoft.com/en-us/windows/win32/api/fibersapi/nf-fibersapi-flsalloc) 和 [LCMapStringEx](https://learn.microsoft.com/en-us/windows/win32/api/winnls/nf-winnls-lcmapstringex) 最低客户端均为 Vista。即使运行时从不走相关分支，缺少静态导入也可能让加载先失败。单改版本字段无法解决依赖问题。
+这些依赖可能由运行库或第三方库引入。微软列出的 `FlsAlloc` 和 `LCMapStringEx` 最低客户端均为 Vista。即使运行时从不走相关分支，缺少静态导入也可能让加载先失败。单改版本字段无法解决依赖问题。
 
-交付前核对[原生构建配置](../../src/FlexCom.ProcessHook/Build-Hook.ps1)、编译工具链、运行库、第三方依赖和许可证，并复查实际交付文件。托管端也要处理 `Process.WaitForExitAsync`、`Task.WaitAsync` 等 .NET Framework 4.0 没有的调用。若旧系统无法通过加载和业务稳定性验收，现场改用外部串口监听。
+交付前应核对编译工具链、目标系统版本、运行库、第三方依赖和许可证。即使使用静态运行库，也要检查最终文件。托管端的 `Process.WaitForExitAsync`、`Task.WaitAsync` 在 .NET Framework 4.0 中不可用。可用进程退出事件或后台线程配合带超时的等待，超时后向界面报告状态，不终止第三方程序。若无法通过加载和稳定性验收，现场改用外部串口监听。
 
 ## 6. 32 位主程序怎样监控 64 位上位机
 
-**主程序可以保持 x86。助手和 DLL 按目标进程的实际位数配套选择。** [Windows 对不同位数 DLL 的限制](https://learn.microsoft.com/en-us/windows/win32/winprog64/running-32-bit-applications)意味着 x86 主程序不能在自身进程中直接执行 x64 DLL。项目通过独立助手和[跨进程通信](https://learn.microsoft.com/en-us/windows/win32/winprog64/interprocess-communication)分工，主程序只接收记录、展示和导出。
+**主程序可以保持 x86。助手和 DLL 按目标进程的实际位数配套选择。** Windows 对不同位数 DLL 的限制意味着 x86 主程序不能在自身进程中直接执行 x64 DLL。诊断窗口通过独立助手管理目标，用共享内存接收记录。
 
 | Windows 架构 | 主程序 | 实际通信进程 | 选择的助手和 DLL |
 |---|---|---|---|
-| 32 位，如 XP SP3 x86 | x86 | x86 | `ProcessHook/x86/`，XP 需单独适配 |
-| 64 位 x64 | x86 | x86，运行于 WOW64 | `ProcessHook/x86/` |
-| 64 位 x64 | x86 | x64 | `ProcessHook/x64/` |
+| 32 位，如 XP SP3 x86 | x86 | x86 | x86 助手和 x86 DLL，XP 需单独适配 |
+| 64 位 x64 | x86 | x86，运行于 WOW64 | x86 助手和 x86 DLL |
+| 64 位 x64 | x86 | x64 | x64 助手和 x64 DLL |
 
 32 位 Windows 无法运行 x64 目标。表中仅说明位数配对，Windows 7 等旧系统仍要另查第 5 节的系统依赖。
 
 ### 6.1 选择目标和传输记录时的注意事项
 
 1. **区分系统、主程序和目标进程。** `IntPtr.Size` 只说明当前进程位数。在旧版 x86/x64 Windows 上先确认系统架构。原生 x86 系统上目标为 x86。原生 x64 系统上，`IsWow64Process` 调用成功后，输出为真表示 x86，为假表示 x64。调用失败、目标已退出或架构未知时停止选择，不能默认按 x64 处理。
-2. **按真正收发数据的进程判断。** 32 位界面可能把通信交给 64 位服务。附加时核对 PID 和创建时间。启动托管程序时还要看 `AnyCPU`、强制或首选 32 位标记，不能只看 PE 文件头。项目判断逻辑见 [ProcessMonitorTargets.cs](../../src/FlexComDotnet.Core/Features/ProcessMonitor/Services/ProcessMonitorTargets.cs)。
-3. **组件成对交付。** 两个目录分别放同一版本、相应位数的 `FlexCom.ProcessHook.Helper.exe` 和 `FlexCom.ProcessHook.dll`。缺少 x64 组件时明确提示，不能退回 x86 组件。注意目标内可能仍驻留旧版 DLL。
-4. **共享内存使用固定布局。** [Shared.h](../../src/FlexCom.ProcessHook/Shared.h) 中的句柄标识、请求号和时间均为 64 位。x86 端也按 64 位读取，避免转成 32 位指针或整数。只传数据副本，不传目标缓冲区地址。两端核对 ABI 版本、字段偏移、对齐及记录大小。
+2. **按真正收发数据的进程判断。** 32 位界面可能把通信交给 64 位服务。附加时核对 PID 和创建时间。启动托管程序时还要看 `AnyCPU`、强制或首选 32 位标记，不能只看 PE 文件头。例如未强制或首选 32 位的传统 .NET Framework AnyCPU 可执行程序，在 x64 Windows 上可能以 64 位运行。启动后应复核实际位数。
+3. **组件成对交付。** 按 x86 和 x64 分目录存放，每个目录包含同一版本、相应位数的助手 EXE 和采集 DLL。缺少 x64 组件时明确提示，不能退回 x86 组件。注意目标内可能仍驻留旧版 DLL。
+4. **共享内存使用固定布局。** 记录中的句柄标识、请求号和时间均为 64 位。x86 端也按 64 位读取，避免转成 32 位指针或整数。只传数据副本，不传目标缓冲区地址。两端核对 ABI 版本、字段偏移、对齐及记录大小。
 5. **限制内存占用。** x86 主程序的地址空间有限。保留有上限的历史队列，长时间采集时检查界面和导出 JSON 的内存峰值。界面筛选不会减少底层采集量。
 
-### 6.2 哪些组合已经验证
+### 6.2 两端怎样确认读到的是同一份数据
 
-[历史回归记录](2026-11-03-process-hook-fixes.md)显示，x86 和 x64 托管宿主分别对 x86、x64 测试目标通过了启动、附加、停止、重新附加、目标退出和共享内存记录传输测试。[宿主测试](../../tools/ProcessMonitor.HostTests/Program.cs)使用专用工作进程和合成记录验证跨位数传输。它没有操作物理串口。
+下表给出经过跨位数测试的一种共享内存布局，方便两端开发人员对照。数字按小端序存放，偏移从各自区域的第 0 字节算起。新实现可自行选择大小，但需要为格式分配版本号，读写双方不一致时拒绝解析。
 
-因此，x86 主程序管理 x64 目标的架构已有项目依据。XP、.NET Framework 4.0 和客户上位机仍需分别验证。第 2 节的中途附加漏采风险在位数匹配后依然存在。
+| 区域 | 字节位置 | 保存内容 |
+|---|---|---|
+| 队列头，176 字节 | 0–31 | 版本、单条大小、容量、启用标志各 4 字节，随后为 16 字节会话标识 |
+| 队列头 | 32–71 | 读写索引、当前条数、初始化状态、带会话代次的丢弃计数、启动方式、对齐填充和序号 |
+| 队列头 | 72–175 | 104 字节诊断统计区。新协议若不复用其内部格式，应保留边界并使用自己的版本号 |
+| 单条记录，2464 字节 | 0–55 | 16 字节会话标识，随后是序号、句柄、代次、请求号、完成时间各 8 字节 |
+| 单条记录 | 56–91 | API、方向、请求长、完成长、成功标志、错误码、完整性、实际数据保存长度、尝试数据保存长度各 4 字节 |
+| 单条记录 | 92–411 | 端口名 64 字节，详情 256 字节，均为 UTF-16LE |
+| 单条记录 | 412–1435、1436–2459 | 实际数据和写入尝试各最多 1024 字节，解码时只取相应的保存长度 |
+| 单条记录 | 2460–2463 | 发布这条记录时的已知丢弃累计值 |
+
+按 256 条容量计算，映射共需 176 + 256 × 2464 = 630960 字节。消费者先检查索引和条数，再检查两段保存长度都不超过 1024，实际数据保存长度不超过完成长度。失败记录不应带成功数据。遇到越界应停止解析并报告格式错误。
+
+### 6.3 跨位数验证能说明什么
+
+实验中，x86 和 x64 控制端各自对 x86、x64 测试进程验证了启动、附加、停止、重新附加和目标退出。传输测试让专用进程写入两条合成数据，第一条是 `00 7F FF`，第二条是 `11`，中间累计丢弃从 0 增到 2。四种组合均能依次读出第一条、缺口提示和第二条，且字节一致。
+
+这验证了控制和传输能力，没有操作物理串口。XP、.NET Framework 4.0 和实际客户上位机仍要分别测试。即使位数匹配，第 2 节的中途附加漏采风险依然存在。
 
 ## 7. 少量 TCP 故障怎样抓包
 
 建议让串口工具保持精简，网络问题单独使用 Wireshark。以下以获准诊断的上位机 `192.168.1.10` 和 PLC `192.168.1.20` 为例。端口 `502` 仅用于已确认的 Modbus TCP，厂商协议按实际端口替换。
 
-1. **确认连接。** 在上位机上核对 PID、本地 IP 和端口、远端 IP 和端口并记录时间。Windows 的 [IPv4 TCP 连接表](https://learn.microsoft.com/en-us/windows/win32/api/tcpmib/ns-tcpmib-mib_tcptable_owner_pid)可以关联进程。镜像包里没有 Windows PID，连接重建后本地端口也可能变化。
-2. **选择抓包位置。** 已有受支持抓包环境时，选择通往 PLC 的网卡。XP 现场优先用交换机[双向端口镜像](https://www.cisco.com/c/en/us/td/docs/switches/lan/c9000/mgmt/management-configuration-guide/span.html)，把上位机端口的收发流量复制给独立诊断电脑。普通交换机上随便找个空口通常看不到这段单播。[Npcap](https://npcap.com/) 不支持 XP，[WinPcap](https://www.winpcap.org/) 已停止维护。
+1. **确认连接。** 在上位机上执行 `netstat -ano`，记下故障时刻、TCP 连接两端的 IP 和端口，以及对应的 PID。镜像包里没有 Windows PID，连接重建后本地端口也可能变化。
+2. **选择抓包位置。** 已有受支持抓包环境时，选择通往 PLC 的网卡。XP 现场优先用交换机双向端口镜像，把上位机端口的收发流量复制给独立诊断电脑。普通交换机上随便找个空口通常看不到这段单播。Npcap 不支持 XP，WinPcap 已停止维护。
 3. **先限制采集范围。** 复现前启动，覆盖一次正常交换和故障时间段，保存原始 `.pcapng`。仅显示过滤不会减少文件里保存的其他流量。
-4. **按连接复盘。** 找到故障时刻的 TCP 流，用“追踪 TCP 流”检查请求和应答。一个 TCP 段可能包含多条协议消息，一条消息也可能跨段，先[重组](https://www.wireshark.org/docs/wsug_html_chunked/ChAdvReassemblySection.html)再判断。Modbus TCP 可结合事务标识和功能码匹配应答。TCP ACK 只能说明对端 TCP 栈确认了字节，不能说明 PLC 应用已执行命令。
+4. **按连接复盘。** 找到故障时刻的 TCP 流，用“追踪 TCP 流”检查请求和应答。一个 TCP 段可能包含多条协议消息，一条消息也可能跨段，先重组再判断。Modbus TCP 可结合事务标识和功能码匹配应答。TCP ACK 只能说明对端 TCP 栈确认了字节，不能说明 PLC 应用已执行命令。
 
 | 使用位置 | 示例 | 用途 |
 |---|---|---|
-| [捕获过滤器](https://www.wireshark.org/docs/wsug_html_chunked/ChCapCaptureFilterSection.html)，开始前 | `host 192.168.1.10 and host 192.168.1.20 and tcp` | 只保存两端间的 TCP 通信，端口已确认可再加 `and port 502` |
-| [显示过滤器](https://www.wireshark.org/docs/wsug_html_chunked/ChWorkBuildDisplayFilterSection.html)，打开文件后 | `ip.addr == 192.168.1.20 && tcp.port == 502` | 看指定设备和端口 |
-| [TCP 流过滤](https://www.wireshark.org/docs/dfref/t/tcp.html) | `tcp.stream == 3` | 只看一次连接，把 3 换成实际流编号 |
+| 捕获过滤器，开始前 | `host 192.168.1.10 and host 192.168.1.20 and tcp` | 只保存两端间的 TCP 通信，端口已确认可再加 `and port 502` |
+| 显示过滤器，打开文件后 | `ip.addr == 192.168.1.20 && tcp.port == 502` | 看指定设备和端口 |
+| TCP 流过滤 | `tcp.stream == 3` | 只看一次连接，把 3 换成实际流编号 |
 | 同一流的异常线索 | `tcp.stream == 3 and (tcp.analysis.retransmission or tcp.flags.reset == 1)` | 定位疑似重传或连接复位，再检查前后报文和抓包端丢包情况 |
 
-重传标记本身不足以判定线缆故障。若通信使用 [TLS](https://wiki.wireshark.org/TLS)，普通抓包通常只能分析连接、时序和密文长度，业务内容应结合厂商诊断日志。现场只做被动观察，避免向运行中的设备重放控制报文。
+重传标记本身不足以判定线缆故障。若通信使用 TLS，普通抓包通常只能分析连接、时序和密文长度，业务内容应结合厂商诊断日志。现场只做被动观察，避免向运行中的设备重放控制报文。
 
-## 8. 移植或修改后的验收清单
+## 8. 怎样独立验收
+
+### 8.1 准备一次可复核的串口测试
+
+只使用隔离的测试电脑、专用虚拟串口对或已正确连接的测试设备。以下测试会发送数据，禁止接入生产控制口。两个端点的波特率、数据位、校验和停止位须一致，例如 115200、8 位、无校验、1 位停止位。
+
+1. 在单个测试进程内打开成对的 A、B 两端，双方各发 7 字节并完整读取对端数据。建议 A 发 `A1 00 01 7F 80 FE FF`，B 发 `B2 00 01 7F 80 FE FF`。首字节表示方向，第 2、3 字节表示轮次。测试程序另存每次调用实际完成的字节和长度，作为对照。
+2. 先不开监控建立基线，再分别测试“启动并监控”和“已开串口后附加”。每种方式先做 1 轮，再并发做 200 轮，每轮改变轮次。附加测试应在监控就绪后再发送对照数据。
+3. 两端均在观察范围内，且每次读写都恰好一次完成时，每轮应见 4 条、28 字节，200 轮应见 800 条、5600 字节。若只观察 A 端，每轮只应见 A 的一写一读，共 14 字节。遇到分段读取，按实际调用和每方向的字节流核对，不能硬套条数。
+4. 分开报告业务成功率和采集完整性。出现漏采、重复、字节错配或错误归属时，记录具体方向和轮次，即使软件显示丢弃为零也不能判为完整通过。
+
+### 8.2 交付前检查
 
 - [ ] 在 XP SP3 x86 系统副本检查助手和 DLL 能否加载，验证计时回绕、并发锁竞争、采集端退出。记录 OS、运行库和最终产物版本。
 - [ ] 在 x64 Windows 上用 x86 主程序分别观察 x86 和 x64 测试目标。核对目标身份、组件位数、64 位字段及缺口位置，再验证缺组件和版本不匹配时能明确报错。
@@ -199,4 +303,4 @@
 - [ ] 比较开关监控前后的业务吞吐、延迟和内存。停止后目标继续通信，重新附加时旧请求不能混进新会话。
 - [ ] 验证导出文件能离线还原字节、识别能力提示和缺口。保留失败样本，分开写明业务收发结果和采集完整性。
 
-现有[自动测试及虚拟机验收说明](../../src/FlexCom.ProcessHook/README.md)列出了测试入口。专用串口验证器会清空缓冲区并发送测试数据，只能接测试端口。已有结果不覆盖 XP、客户物理线路或所有第三方通信库。
+**建议每次留下验收摘要。** 记录系统与进程位数、启动方式、端口类型、预期与实采字节数、错配轮次、已知丢弃、历史淘汰、停止后业务状态和结论。虚拟串口通过、物理线路通过和 XP 通过须分别标记，未执行的项目写明“未验证”。
